@@ -1,0 +1,8 @@
+name: guardrails/refuse_too_long
+version: 1
+description: Fixed reply when a message exceeds MAX_QUESTION_CHARS.
+used_by: src/chat/nodes.py (refuse)
+type: text
+input_variables: [length, limit]
+template: |
+  Your message is too long ({length:,} characters; the limit is {limit:,}). Please shorten it and ask again.

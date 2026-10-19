@@ -1,0 +1,15 @@
+name: guardrails/refuse_no_access
+version: 1
+description: Fixed reply when a question is about categories the signed-in user's roles don't cover.
+used_by: src/chat/nodes.py (refuse)
+type: text
+input_variables: [denied, category_list]
+template: |
+  Your question is about {denied}, which your account doesn't have access to, so I can't search
+  those documents for you.
+
+  Your access covers:
+
+  {category_list}
+
+  If you need more access, ask an administrator to add a role to your account.

@@ -1,0 +1,10 @@
+name: chat/answer_no_sources
+version: 1
+description: Inserted into chat/answer when no relevant passages were found.
+used_by: src/chat/nodes.py (generate)
+type: text
+input_variables: [web_note]
+template: |
+  Sources: none. No relevant passages were found in the documents{web_note}. Tell the user briefly
+  that the documents don't seem to cover this, and suggest how to rephrase or which category might
+  help. Do not answer from general knowledge.

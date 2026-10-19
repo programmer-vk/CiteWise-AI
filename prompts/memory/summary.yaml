@@ -1,0 +1,18 @@
+name: memory/summary
+version: 1
+description: Folds older messages into a running summary once a conversation gets long.
+used_by: src/chat/nodes.py (summarize)
+type: chat
+input_variables: [summary, messages]
+messages:
+  - role: human
+    template: |
+      Update the running summary of a conversation between a user and a document assistant.
+      Keep the facts that matter for follow-up questions: names, resume ids, figures, products,
+      decisions and open questions. At most 200 words.
+
+      Current summary:
+      {summary}
+
+      New messages:
+      {messages}

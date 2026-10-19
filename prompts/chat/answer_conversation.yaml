@@ -1,0 +1,9 @@
+name: chat/answer_conversation
+version: 1
+description: Inserted into chat/answer for greetings and questions about the conversation itself.
+used_by: src/chat/nodes.py (generate)
+type: text
+input_variables: []
+template: |
+  Sources: none. No documents were searched for this message: it is small talk or about the
+  conversation itself. Answer from the conversation history only.

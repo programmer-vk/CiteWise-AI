@@ -1,0 +1,50 @@
+# Retrieval evaluation set: questions phrased the way a user would ask them (not copied from
+# titles), each with the file(s) that contain the answer. Used by scripts/eval_retrieval.py.
+# Add a question whenever a real user query retrieves the wrong documents.
+
+questions:
+  # banking
+  - {question: "How do I get a new cheque book?", category: banking, expected: ["Apply for a Cheque Book.pdf"]}
+  - {question: "Someone took money from my account without my permission. What should I do?", category: banking, expected: ["Fraud Transaction.pdf"]}
+  - {question: "Can I change my salary account into a normal savings account?", category: banking, expected: ["Salary Account to a Savings Account.pdf"]}
+  - {question: "Where can I withdraw cash at a train station?", category: banking, expected: ["ATMs at Railway Stations and Airports.pdf"]}
+  - {question: "What interest do I earn on a term deposit?", category: banking, expected: ["ZX Bank Fixed Deposits.pdf"]}
+  - {question: "Can I borrow money against my jewellery?", category: banking, expected: ["ZX Bank Gold Loan.pdf"]}
+  - {question: "How do I rent a safe deposit box?", category: banking, expected: ["Open a Locker.pdf"]}
+  - {question: "Do you have branches in Kathmandu?", category: banking, expected: ["Branch Network in Nepal.pdf"]}
+  # automotive
+  - {question: "My car won't start in the morning, what should I check?", category: automotive, expected: ["How to Handle Engine Wont Start Issue.html"]}
+  - {question: "How do I get into my car if the key fob battery is flat?", category: automotive, expected: ["How to Open the Door When the Car Key Remote Battery is Dead.html"]}
+  - {question: "What does the anti-lock braking system do?", category: automotive, expected: ["What is ABS.html"]}
+  - {question: "How can I get more kilometres per litre?", category: automotive, expected: ["Best Ways to Maintain Good Mileage.html"]}
+  - {question: "Can someone bring a car to my house so I can try it?", category: automotive, expected: ["Test Drive at Your Doorstep.html"]}
+  # education
+  - {question: "How much does a year of study cost?", category: education, expected: ["fee_structure.docx"]}
+  - {question: "Is there scholarship or grant support for students?", category: education, expected: ["financial_aid.docx"]}
+  - {question: "Which companies hired last year's graduates and what did they pay?", category: education, expected: ["placement_report.docx"]}
+  - {question: "Which bodies have accredited the university?", category: education, expected: ["accreditation_status.docx"]}
+  - {question: "Can I spend a semester studying abroad?", category: education, expected: ["student_exchange_program.docx"]}
+  # aviation
+  - {question: "How many kilos of checked luggage am I allowed?", category: aviation, expected: ["Baggage Allowance.pptx"]}
+  - {question: "Can I bring my dog on board?", category: aviation, expected: ["ravelling with Pets.pptx"]}
+  - {question: "My suitcase came off the belt broken. What can I do?", category: aviation, expected: ["Damaged Baggage Policy.pptx"]}
+  - {question: "How do I collect loyalty points when I fly?", category: aviation, expected: ["How to Earn SkyPoints.pptx"]}
+  - {question: "I need a wheelchair at the airport, can you help?", category: aviation, expected: ["Special Assistance.pptx"]}
+  # technical
+  - {question: "How long are Velvera phones covered if something breaks?", category: technical, expected: ["warranty_and_service.md"]}
+  - {question: "Where can I find a Velvera shop near me?", category: technical, expected: ["store_locations.md"]}
+  - {question: "We want to buy 200 devices for our company employees", category: technical, expected: ["corporate_booking.md", "corporate_booking_faqs.md"]}
+  - {question: "How often do Velvera devices get software updates?", category: technical, expected: ["software_upgrade_policy.md"]}
+  - {question: "How long does the Velvera smartwatch battery last?", category: technical, expected: ["velvera_watch.md", "watch_usage_guide.md"]}
+  # cv: "needle" questions, each answered by exactly one resume, paraphrased away from its wording
+  - {question: "Find the accountant who fixed general ledger posting problems in an Air Force ERP rollout", category: cv, expected: ["10554236.pdf"]}
+  - {question: "Which candidate ran logistics for Navy aircraft software while serving as a Marine master sergeant?", category: cv, expected: ["11169163.pdf"]}
+  - {question: "Who got more than $200k back by refiling state sales tax returns for Minnesota and Wisconsin?", category: cv, expected: ["24397882.pdf"]}
+  - {question: "Someone who volunteered to help an African innovation hub roll out Microsoft's business calling platform", category: cv, expected: ["78016758.pdf"]}
+  - {question: "A graphic designer who studied in Mexico City and kept Spanish website content up to date", category: cv, expected: ["54201930.pdf"]}
+  - {question: "HR person who interned on recruitment at Reliance during their MBA and handled employee master data in SAP", category: cv, expected: ["20925036.pdf"]}
+  - {question: "Marketing manager who owned trade plans for product lines worth about fifty million dollars a year", category: cv, expected: ["16985289.pdf"]}
+  - {question: "R&D director in oral care products with electron microscopy experience", category: cv, expected: ["10480456.pdf"]}
+  - {question: "Assistant company secretary who studied at UiTM in Malaysia", category: cv, expected: ["13915715.pdf"]}
+  - {question: "A concrete finisher who spent over ten years as a lead dishwasher before that", category: cv, expected: ["78298706.pdf"]}
+  - {question: "Escalation specialist who earlier did payroll and HR coordination for an office", category: cv, expected: ["29415426.pdf"]}

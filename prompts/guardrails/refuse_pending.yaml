@@ -1,0 +1,9 @@
+name: guardrails/refuse_pending
+version: 1
+description: Fixed reply for a user whose roles grant no document categories yet (e.g. access still pending).
+used_by: src/chat/nodes.py (refuse)
+type: text
+input_variables: []
+template: |
+  Your account doesn't have access to any documents yet. Once an administrator approves your
+  access request or assigns you a role, you can ask questions about the documents it covers.

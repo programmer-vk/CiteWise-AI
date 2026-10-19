@@ -1,0 +1,13 @@
+name: memory/title
+version: 1
+description: Short title for a new conversation, shown in the history sidebar.
+used_by: src/chat/service.py (_title)
+type: chat
+input_variables: [question]
+messages:
+  - role: human
+    template: |
+      Write a short title (at most 6 words, no quotes or trailing punctuation) for a conversation
+      that starts with this question:
+
+      {question}

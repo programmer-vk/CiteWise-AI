@@ -1,0 +1,12 @@
+name: guardrails/refuse_off_topic
+version: 1
+description: Fixed reply when the input guardrail marks a message as unrelated to the documents.
+used_by: src/chat/nodes.py (refuse)
+type: text
+input_variables: [category_list]
+template: |
+  I can only answer questions about the documents in this knowledge base, which covers:
+
+  {category_list}
+
+  Try asking something about one of these topics.

@@ -1,0 +1,9 @@
+name: guardrails/refuse_unsafe
+version: 1
+description: Fixed reply when a message tries to override the instructions or asks for harmful content.
+used_by: src/chat/nodes.py (refuse)
+type: text
+input_variables: []
+template: |
+  I can't help with that request. I answer questions about the documents in this knowledge base,
+  and I can't change how I work or share my instructions.

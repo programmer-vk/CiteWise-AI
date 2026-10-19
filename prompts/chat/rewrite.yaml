@@ -1,0 +1,15 @@
+name: chat/rewrite
+version: 1
+description: Writes a different search query when the previous one found nothing relevant.
+used_by: src/chat/nodes.py (rewrite)
+type: chat
+input_variables: [question, previous]
+messages:
+  - role: human
+    template: |
+      A document search for the question below found nothing relevant.
+      Write one different search query that is more likely to match the documents: use key terms,
+      synonyms and names, and drop filler words.
+
+      Question: {question}
+      Previous query: {previous}

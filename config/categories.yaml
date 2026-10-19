@@ -1,0 +1,47 @@
+# File rules for ingestion, plus the SEED list of categories.
+#
+# The live categories are stored in PostgreSQL (table `categories`). This file seeds them
+# (`python -m scripts.migrate_to_postgres` or `python -m scripts.seed_categories`); categories
+# created later through the app exist only in the database. The file rules below
+# (extensions and ignored files) are always read from here.
+#
+# A folder may belong to only one category. Folders not mapped to a category are skipped
+# (with a warning) during ingestion.
+
+# Extensions the pipeline can parse. Legacy .doc/.ppt need converting to
+# .docx/.pptx first (e.g. with LibreOffice) and are reported as unsupported.
+supported_extensions: [".pdf", ".html", ".htm", ".docx", ".pptx", ".md"]
+
+# Files skipped silently.
+ignore_names: [".DS_Store", "Thumbs.db", "desktop.ini"]
+ignore_prefixes: ["~$", "."]
+
+# Per-category optional keys:
+#   loader:               force a loader (e.g. "resume") instead of picking by extension
+#   chunk_size_tokens:    override the global chunk size
+#   chunk_overlap_tokens: override the global chunk overlap
+categories:
+  cv:
+    description: Candidate resumes and CVs
+    folders: ["resumes"]
+    loader: resume
+
+  banking:
+    description: ZX Bank products, policies and documentation
+    folders: ["ZX Bank"]
+
+  automotive:
+    description: Aventro Motors website content
+    folders: ["Aventro Motors"]
+
+  education:
+    description: Cendara University documents
+    folders: ["Cendara University"]
+
+  aviation:
+    description: CloudWay-24 airline presentations
+    folders: ["CloudWay-24"]
+
+  technical:
+    description: Velvera Technologies technical documentation
+    folders: ["Velvera Technologies"]
