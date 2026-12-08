@@ -4,13 +4,13 @@ The first launch of CiteWise on Google Cloud, in order. Tick each step before st
 
 | Setting | Value |
 |---|---|
-| GCP project ID | `project-ce08fcd3-1de7-4397-9f1` |
-| GCP project number | `466845409633` |
+| GCP project ID | `citewise-ai` |
+| GCP project number | `292229796957` |
 | Region | `us-east4` (close to the Pinecone index in AWS `us-east-1`) |
 | GitHub repository | `programmer-vk/CiteWise-AI` |
 | Deploy branch | `master` |
-| App URL | `https://citewise-ui-466845409633.us-east4.run.app` |
-| API URL | `https://citewise-api-466845409633.us-east4.run.app` |
+| App URL | `https://citewise-ui-292229796957.us-east4.run.app` |
+| API URL | `https://citewise-api-292229796957.us-east4.run.app` |
 
 Your `gcloud` default Cloud Run region is `asia-south1`, so keep `--region us-east4` on every command below.
 
@@ -52,8 +52,8 @@ This starts billing, mainly for Cloud SQL (about $10–12 a month). It takes abo
 
 ```bash
 gcloud auth login
-gcloud config set project project-ce08fcd3-1de7-4397-9f1
-PROJECT_ID=project-ce08fcd3-1de7-4397-9f1 \
+gcloud config set project citewise-ai
+PROJECT_ID=citewise-ai \
 GITHUB_REPO=programmer-vk/CiteWise-AI \
 REGION=us-east4 \
 bash deploy/gcp/bootstrap.sh
@@ -72,7 +72,7 @@ For more than a few people using the app at once, add `SQL_TIER=db-g1-small` to 
 About 135 MB goes to the private bucket.
 
 ```bash
-PROJECT_ID=project-ce08fcd3-1de7-4397-9f1 bash deploy/gcp/sync-data.sh
+PROJECT_ID=citewise-ai bash deploy/gcp/sync-data.sh
 ```
 
 - [ ] The script ends with `Done:` and the bucket's size.
@@ -83,8 +83,8 @@ In the repository, open **Settings → Secrets and variables → Actions → Var
 
 | Variable | Value |
 |---|---|
-| `GCP_PROJECT_ID` | `project-ce08fcd3-1de7-4397-9f1` |
-| `GCP_PROJECT_NUMBER` | `466845409633` |
+| `GCP_PROJECT_ID` | `citewise-ai` |
+| `GCP_PROJECT_NUMBER` | `292229796957` |
 | `GCP_REGION` | `us-east4` |
 
 - [ ] All three variables are saved, with exact spelling.
@@ -112,11 +112,11 @@ gcloud run jobs execute citewise-task --region us-east4 --wait \
 Ingestion reuses the uploaded chunk cache, so it re-embeds rather than re-parses. That costs about $0.07 in OpenAI usage for the sample documents.
 
 - [ ] Both jobs finish successfully.
-- [ ] Every check shows `"ok": true` at <https://citewise-api-466845409633.us-east4.run.app/api/v1/health/ready>.
+- [ ] Every check shows `"ok": true` at <https://citewise-api-292229796957.us-east4.run.app/api/v1/health/ready>.
 
 ## 9. Test the live app
 
-Open <https://citewise-ui-466845409633.us-east4.run.app>. The first load after an idle period takes about 10–20 seconds.
+Open <https://citewise-ui-292229796957.us-east4.run.app>. The first load after an idle period takes about 10–20 seconds.
 
 - [ ] Sign in as `admin`.
 - [ ] Ask a question and check that the answer cites a source.
