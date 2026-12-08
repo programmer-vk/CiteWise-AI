@@ -133,6 +133,7 @@ copy .env.example .env                    # fill in the keys, POSTGRES_PASSWORD 
 
 docker compose up -d db                   # PostgreSQL
 python -m alembic upgrade head            # tables
+python -m scripts.setup_checkpointer      # chat history tables
 python -m scripts.seed_categories; python -m scripts.seed_roles
 python -m scripts.create_admin --username admin --email you@example.com
 python -m scripts.ingest --all            # documents -> Pinecone (about $0.07 for the sample corpus)

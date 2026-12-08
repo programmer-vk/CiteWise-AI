@@ -62,6 +62,7 @@ Everything else has sensible defaults; [Operations](operations.md#configuration-
 ```powershell
 docker compose up -d db                  # PostgreSQL 18 on localhost:5433 (+ a rag_system_test database)
 python -m alembic upgrade head           # create the tables
+python -m scripts.setup_checkpointer     # chat history tables (LangGraph checkpoints)
 python -m scripts.seed_categories        # the six categories from config/categories.yaml
 python -m scripts.seed_roles             # admin + one specialist role per category
 ```

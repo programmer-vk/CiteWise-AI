@@ -58,7 +58,7 @@ services:
   # One-off: schema migrations and seed data, then exits. The API waits for it.
   migrate:
     <<: *app
-    command: ["sh", "-c", "python -m alembic upgrade head && python -m scripts.seed_categories && python -m scripts.seed_roles"]
+    command: ["sh", "-c", "python -m alembic upgrade head && python -m scripts.setup_checkpointer && python -m scripts.seed_categories && python -m scripts.seed_roles"]
     restart: "no"
     depends_on:
       db:

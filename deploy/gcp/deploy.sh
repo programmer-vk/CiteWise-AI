@@ -67,7 +67,7 @@ backend=(
 echo "::group::Jobs"
 gcloud run jobs deploy citewise-migrate "${backend[@]}" --set-secrets "$secrets" \
   --tasks 1 --max-retries 0 --task-timeout 15m \
-  --command sh --args="-c,python -m alembic upgrade head && python -m scripts.seed_categories && python -m scripts.seed_roles"
+  --command sh --args="-c,python -m alembic upgrade head && python -m scripts.setup_checkpointer && python -m scripts.seed_categories && python -m scripts.seed_roles"
 
 # One-off commands, e.g. (see docs/deployment.md):
 #   gcloud run jobs execute citewise-task --wait --args=-m,scripts.ingest,--all
