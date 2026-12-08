@@ -27,7 +27,7 @@ python-pptx>=1.0
 
 # Utilities
 tiktoken>=0.7
-pydantic>=2.7
+pydantic>=2.14.4
 pydantic-settings>=2.3
 python-dotenv>=1.0
 pyyaml>=6.0
