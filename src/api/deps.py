@@ -45,7 +45,7 @@ def get_rate_limiter(request: Request) -> RateLimiter:
 
 
 def get_client_ip(request: Request, settings: AppSettings) -> str:
-    return client_ip(request, settings.trust_proxy_headers)
+    return client_ip(request, settings.trust_proxy_headers, settings.proxy_hops)
 
 
 Limiter = Annotated[RateLimiter, Depends(get_rate_limiter)]

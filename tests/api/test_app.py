@@ -28,9 +28,10 @@ async def test_endpoints_use_the_apps_own_settings():
         assert (await c.get("/docs")).status_code == 404, "docs can be switched off"
 
 
-def test_app_refuses_to_start_without_jwt_secret():
+def test_app_refuses_to_start_without_jwt_secret(monkeypatch):
     from src.api.main import create_app
 
+    monkeypatch.delenv("JWT_SECRET_KEY", raising=False)  # set in CI
     with pytest.raises(RuntimeError, match="JWT_SECRET_KEY"):
         create_app(Settings(_env_file=None))
 

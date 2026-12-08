@@ -1,0 +1,86 @@
+# Continuous delivery: after CI passes on master, build the image, push it to Artifact Registry and
+# deploy it to Cloud Run (migrations first, then the API and the UI).
+#
+# Setup (once): run deploy/gcp/bootstrap.sh, then add the repository variables GCP_PROJECT_ID,
+# GCP_PROJECT_NUMBER and GCP_REGION. Until they exist this workflow is skipped.
+# Authentication uses Workload Identity Federation: there are no Google keys in GitHub.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      api_min_instances:
+        description: "Minimum API instances (1 = no cold starts, billed while idle; empty = variable API_MIN_INSTANCES)"
+        default: ""
+        type: choice
+        options: ["", "0", "1"]
+
+permissions:
+  contents: read
+  id-token: write          # the OIDC token exchanged for short-lived Google credentials
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy to Cloud Run
+    if: >-
+      vars.GCP_PROJECT_ID != '' && github.ref_name == 'master' && (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.ui_url }}
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      PROJECT_NUMBER: ${{ vars.GCP_PROJECT_NUMBER }}
+      REGION: ${{ vars.GCP_REGION }}
+      API_MIN_INSTANCES: ${{ inputs.api_min_instances || vars.API_MIN_INSTANCES || '0' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}   # exactly the commit CI tested
+
+      - name: Image name
+        run: |
+          repo="${REGION}-docker.pkg.dev/${PROJECT_ID}/citewise/citewise"
+          echo "IMAGE_REPO=$repo" >> "$GITHUB_ENV"
+          echo "IMAGE=$repo:$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github/providers/github
+          service_account: citewise-deployer@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Sign in to Artifact Registry
+        run: gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build and push the image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}
+            ${{ env.IMAGE_REPO }}:latest
+          labels: |
+            org.opencontainers.image.title=CiteWise
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha || github.sha }}
+          cache-from: type=gha,scope=citewise
+          cache-to: type=gha,mode=max,scope=citewise
+
+      - name: Deploy (migrations, API, UI)
+        id: deploy
+        run: bash deploy/gcp/deploy.sh

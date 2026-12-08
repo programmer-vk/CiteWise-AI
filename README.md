@@ -118,7 +118,7 @@ The full design, with the reasons behind each choice, is in [Architecture](docs/
 | Backend | **FastAPI**, SQLAlchemy 2 (async), Alembic, **PostgreSQL 18**, Argon2id, JWT |
 | Frontend | **Streamlit** (a client of the API) |
 | Web search (optional) | Tavily |
-| Delivery | Docker, Docker Compose |
+| Delivery | Docker, Docker Compose, GitHub Actions (CI/CD), Google Cloud Run, Cloud SQL, Artifact Registry |
 | Quality | pytest: 224 tests, including PostgreSQL integration and UI tests |
 
 ## Quick start
@@ -143,6 +143,8 @@ streamlit run app/streamlit_app.py        # terminal 2: app on http://localhost:
 
 Or run everything in containers: `docker compose --profile app up -d --build`.
 
+To host it, every push to `master` is tested and deployed to Google Cloud Run by GitHub Actions. See [Deployment](docs/deployment.md).
+
 The step-by-step version, with checks after each step, is in [Getting started](docs/getting-started.md).
 
 ## Documentation
@@ -154,6 +156,7 @@ The step-by-step version, with checks after each step, is in [Getting started](d
 | [Architecture](docs/architecture.md) | Engineers | Ingestion, chunking, hybrid search, the chat agent, guardrails, the security model, data model, design decisions |
 | [API reference](docs/api.md) | Integrators | Endpoints, authentication, streaming, errors, PowerShell and curl examples |
 | [Operations](docs/operations.md) | Whoever runs it | Commands, Docker, the production checklist, database access, troubleshooting |
+| [Deployment](docs/deployment.md) | Whoever hosts it | GitHub Actions CI/CD, deploying to Google Cloud Run with Cloud SQL, Secret Manager and Cloud Storage |
 | [Development](docs/development.md) | Contributors | Project layout, tests, prompts, migrations, extending, publishing to GitHub |
 
 Design history: [PLAN.md](PLAN.md) (ingestion and chat), [PLAN_API.md](PLAN_API.md) (API, auth, PostgreSQL), [PLAN_LLAMAINDEX.md](PLAN_LLAMAINDEX.md) (the LlamaIndex alternative we considered).
@@ -169,6 +172,7 @@ All planned phases are complete:
 5. the FastAPI backend with authentication and roles;
 6. the ingestion API with jobs;
 7. the Streamlit client;
-8. hardening and Docker.
+8. hardening and Docker;
+9. CI/CD with GitHub Actions, and deployment to Google Cloud Run.
 
 Possible next steps are listed at the end of [PLAN_API.md](PLAN_API.md).

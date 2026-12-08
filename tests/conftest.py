@@ -29,11 +29,18 @@ def _test_database_url() -> str | None:
     return os.environ.get("TEST_DATABASE_URL") or dotenv_values(PROJECT_ROOT / ".env").get("TEST_DATABASE_URL")
 
 
+def _database_unavailable(reason: str):
+    """Skip locally; in CI (REQUIRE_TEST_DATABASE=1) a missing database must fail, not pass silently."""
+    if os.environ.get("REQUIRE_TEST_DATABASE") == "1":
+        pytest.fail(reason, pytrace=False)
+    pytest.skip(reason)
+
+
 @pytest.fixture(scope="session")
 def pg_url():
     url = _test_database_url()
     if not url:
-        pytest.skip("TEST_DATABASE_URL is not set")
+        _database_unavailable("TEST_DATABASE_URL is not set")
     return sqlalchemy_url(url)
 
 
@@ -48,7 +55,7 @@ def pg_engine(pg_url):
         with engine.connect():
             pass
     except Exception as exc:  # noqa: BLE001
-        pytest.skip(f"test database unreachable: {exc}")
+        _database_unavailable(f"test database unreachable: {exc}")
     cfg = Config(str(PROJECT_ROOT / "alembic.ini"))
     cfg.cmd_opts = argparse.Namespace(x=[f"url={pg_url}"])
     command.upgrade(cfg, "head")

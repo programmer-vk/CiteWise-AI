@@ -54,9 +54,11 @@ class RateLimiter:
             self._hits.pop(key, None)
 
 
-def client_ip(request: Request, trust_proxy_headers: bool) -> str:
+def client_ip(request: Request, trust_proxy_headers: bool, proxy_hops: int = 1) -> str:
+    """The caller's address. Behind proxies, each one appends the address it saw to X-Forwarded-For,
+    so the entry `proxy_hops` from the right is the real client; anything left of it is client-supplied."""
     if trust_proxy_headers:
-        forwarded = request.headers.get("x-forwarded-for", "")
-        if forwarded:
-            return forwarded.split(",")[0].strip()[:64]
+        hops = [h.strip() for h in request.headers.get("x-forwarded-for", "").split(",") if h.strip()]
+        if hops:
+            return hops[-min(proxy_hops, len(hops))][:64]
     return (request.client.host if request.client else "unknown")[:64]

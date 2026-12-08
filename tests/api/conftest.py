@@ -51,10 +51,15 @@ def _test_routes() -> APIRouter:
     return router
 
 
+async def _no_database():
+    yield None  # the plain `client` has no database (never the one in .env); tests that need one use `api`
+
+
 @pytest.fixture
 def app():
     application = create_app(API_SETTINGS)
     application.include_router(_test_routes(), prefix=API_SETTINGS.api_prefix)
+    application.dependency_overrides[get_db] = _no_database
     return application
 
 

@@ -5,7 +5,7 @@ import jwt
 import pytest
 
 from config import Settings
-from src.api.ratelimit import RateLimited, RateLimiter, parse_limit
+from src.api.ratelimit import RateLimited, RateLimiter, client_ip, parse_limit
 from src.auth.access import access_from_user
 from src.auth.passwords import hash_password, password_problems, verify_password
 from src.auth.tokens import (InvalidToken, api_key_matches, create_access_token, decode_access_token, new_api_key,
@@ -113,3 +113,16 @@ def test_rate_limiter_window():
     assert parse_limit("10 / hour") == (10, 3600)
     with pytest.raises(ValueError):
         parse_limit("ten per hour")
+
+
+def test_client_ip_ignores_spoofed_forwarded_entries():
+    def request(forwarded=None):
+        headers = {"x-forwarded-for": forwarded} if forwarded else {}
+        return SimpleNamespace(headers=headers, client=SimpleNamespace(host="10.0.0.1"))
+
+    spoofed = request("6.6.6.6, 203.0.113.7")  # the client sent 6.6.6.6; the proxy appended the real address
+    assert client_ip(spoofed, trust_proxy_headers=False) == "10.0.0.1", "headers ignored unless trusted"
+    assert client_ip(spoofed, trust_proxy_headers=True) == "203.0.113.7"
+    assert client_ip(request("203.0.113.7, 35.191.0.1"), True, proxy_hops=2) == "203.0.113.7", "load balancer + Cloud Run"
+    assert client_ip(request("203.0.113.7"), True, proxy_hops=2) == "203.0.113.7", "fewer entries than hops"
+    assert client_ip(request(), True) == "10.0.0.1"

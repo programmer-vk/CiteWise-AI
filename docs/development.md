@@ -35,6 +35,8 @@ citewise/
 ├── data/                    source documents, one folder per category
 ├── artifacts/               generated: BM25 parameters, chunk cache (gitignored)
 ├── docs/                    this documentation; docs/images/ screenshots
+├── .github/                 CI (tests + image) and deploy workflows, Dependabot
+├── deploy/gcp/              Google Cloud: bootstrap, data sync, deploy script, production settings
 ├── Dockerfile, docker-compose.yml, docker/
 └── PLAN.md, PLAN_API.md, PLAN_LLAMAINDEX.md   design history and decisions
 ```
@@ -137,7 +139,7 @@ The project isn't a git repository yet. Before the first push, check what would 
 
 ```powershell
 cd <project folder>
-git init -b main
+git init -b master
 git check-ignore -v .env              # must print a .gitignore rule; if it prints nothing, STOP
 git add .
 git status --short | Select-String "\.env$|\.venv|artifacts/"   # must print nothing
@@ -157,7 +159,7 @@ git status --short | Select-String "\.env$|\.venv|artifacts/"   # must print not
 git commit -m "CiteWise: ingestion, hybrid search, LangGraph chat, FastAPI with roles, Streamlit, Docker"
 # Create an empty repository on github.com (no README), then:
 git remote add origin https://github.com/<you>/citewise.git
-git push -u origin main
+git push -u origin master
 ```
 
 With the GitHub CLI, `gh repo create citewise --private --source . --push` does the last two steps. Start **private**, review the repository on GitHub, then make it public if you want to.
@@ -166,4 +168,4 @@ With the GitHub CLI, `gh repo create citewise --private --source . --push` does 
 
 - **Add a licence** (`LICENSE`); without one, others may not legally reuse the code. MIT or Apache-2.0 are common choices.
 - **Rotate any key that was ever committed by mistake.** Removing it from the history isn't enough once it has been pushed.
-- **Optionally, add continuous integration** that runs `pytest` with a PostgreSQL service on every push.
+- **Continuous integration is already set up.** [.github/workflows/ci.yml](../.github/workflows/ci.yml) runs the tests with PostgreSQL and builds the image on every push and pull request. To deploy to Google Cloud as well, see [Deployment](deployment.md).

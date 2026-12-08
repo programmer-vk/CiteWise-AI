@@ -130,6 +130,7 @@ class Settings(BaseSettings):
     max_upload_files: int = Field(20, ge=1, le=200)   # per /ingest/upload request
     max_request_mb: int = Field(100, ge=1, le=2000)   # whole request body for uploads; other requests: 1 MB
     trust_proxy_headers: bool = False                 # use X-Forwarded-For for the client IP (behind a proxy only)
+    proxy_hops: int = Field(1, ge=1, le=5)            # proxies in front of the API (Cloud Run: 1; + a load balancer: 2)
 
     @property
     def jwt_secret(self) -> str:

@@ -4,13 +4,15 @@
     python -m scripts.create_admin --username alice --promote          # existing user -> admin
     python -m scripts.create_admin --username admin --promote --reset-password   # locked out admin
     echo <password> | python -m scripts.create_admin --username ci --email ci@example.com --password-stdin
+    python -m scripts.create_admin --username admin --email a@example.com --password-env ADMIN_PASSWORD   # Cloud Run job
 
-The password is asked for interactively unless --password-stdin is given. The first admin also
+The password is asked for interactively unless --password-stdin or --password-env is given. The first admin also
 becomes the owner of conversations that have no owner yet (those migrated from SQLite).
 """
 
 import argparse
 import getpass
+import os
 import sys
 
 from sqlalchemy import select, update
@@ -26,7 +28,11 @@ from src.db.models import AuditLog, ConversationRow, Role, User, UserRole
 
 def read_password(args, username: str, email: str) -> str:
     settings = get_settings()
-    if args.password_stdin:
+    if args.password_env:
+        password = os.environ.get(args.password_env, "")
+        if not password:
+            sys.exit(f"Environment variable {args.password_env} is empty or not set.")
+    elif args.password_stdin:
         # PowerShell can prepend a byte-order mark when piping text; it is never part of a password.
         password = sys.stdin.readline().lstrip("﻿").rstrip("\r\n")
     else:
@@ -46,7 +52,9 @@ def main() -> int:
     parser.add_argument("--full-name", default="")
     parser.add_argument("--promote", action="store_true", help="grant admin to an existing user instead of creating one")
     parser.add_argument("--reset-password", action="store_true", help="with --promote: also set a new password")
-    parser.add_argument("--password-stdin", action="store_true", help="read the password from standard input")
+    password_source = parser.add_mutually_exclusive_group()
+    password_source.add_argument("--password-stdin", action="store_true", help="read the password from standard input")
+    password_source.add_argument("--password-env", metavar="VAR", help="read the password from this environment variable")
     args = parser.parse_args()
     username = args.username.strip().lower()
 
