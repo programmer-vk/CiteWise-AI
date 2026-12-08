@@ -15,7 +15,9 @@ from collections.abc import Iterator, MutableMapping
 import httpx
 
 API_PREFIX = "/api/v1"
-STREAM_TIMEOUT = httpx.Timeout(30.0, read=300.0)  # answers can take a while between tokens
+# (connect, read, write, pool): answers can take a while between tokens. A plain tuple, not httpx.Timeout,
+# so it also works with clients built on httpx2 (FastAPI's TestClient on recent Starlette).
+STREAM_TIMEOUT = (30.0, 300.0, 30.0, 30.0)
 
 
 class ApiError(Exception):
