@@ -20,7 +20,8 @@ ENV_FILE="${ENV_FILE:-.env}"
 SQL_TIER="${SQL_TIER:-db-f1-micro}"
 
 export CLOUDSDK_CORE_PROJECT="$PROJECT_ID"
-PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
+# gcloud on Windows ends lines with CRLF, and Git Bash keeps the \r: strip it from every captured value.
+PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)' | tr -d '\r')"
 RUNTIME_SA="citewise-run@${PROJECT_ID}.iam.gserviceaccount.com"
 UI_SA="citewise-ui@${PROJECT_ID}.iam.gserviceaccount.com"
 DEPLOYER_SA="citewise-deployer@${PROJECT_ID}.iam.gserviceaccount.com"
@@ -147,7 +148,7 @@ gcloud projects add-iam-policy-binding "$PROJECT_ID" --member "serviceAccount:${
   --role roles/cloudsql.client --condition None > /dev/null
 gcloud storage buckets add-iam-policy-binding "gs://${BUCKET}" --member "serviceAccount:${RUNTIME_SA}" \
   --role roles/storage.objectUser > /dev/null
-for secret in $(gcloud secrets list --filter 'labels.app=citewise' --format 'value(name)'); do
+for secret in $(gcloud secrets list --filter 'labels.app=citewise' --format 'value(name.basename())' | tr -d '\r'); do
   gcloud secrets add-iam-policy-binding "$secret" --member "serviceAccount:${RUNTIME_SA}" \
     --role roles/secretmanager.secretAccessor > /dev/null
 done
