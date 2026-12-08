@@ -202,6 +202,26 @@ async def test_run_needs_run_reindex(setup, pg):
     assert backend.runs[0].categories == ["cv"] and backend.runs[0].prune and not backend.runs[0].force
 
 
+async def test_run_is_limited_to_the_callers_categories(setup, pg):
+    from src.db.models import Role, RolePermission, RoleCategory
+
+    api, backend, worker = setup
+    with session_scope(pg) as s:
+        s.add(Role(name="bank_reindexer", permissions=[RolePermission(permission="run_reindex")],
+                   categories=[RoleCategory(category_slug="banking")]))
+    reindexer = await signed_in(api, pg, "reindexer", roles=["bank_reindexer"])
+
+    for body in ({"prune": True}, {"categories": ["banking"], "refit_sparse": True}):
+        r = await api.post(f"{P}/ingest/run", json=body, headers=reindexer)
+        assert r.status_code == 403 and r.json()["error"]["code"] == "category_forbidden", body
+    assert (await api.post(f"{P}/ingest/run", json={"categories": ["cv"]}, headers=reindexer)).status_code == 403
+
+    job = (await api.post(f"{P}/ingest/run", json={}, headers=reindexer)).json()
+    assert job["params"] == {"categories": ["banking"]}, "omitting categories means the caller's, not all"
+    await finished(api, reindexer, worker, job["id"])
+    assert backend.runs[0].categories == ["banking"]
+
+
 async def test_restart_fails_running_jobs_and_resumes_queued_ones(pg, settings):
     with session_scope(pg) as s:
         s.add_all([Job(type="run", params={}, status="running", stage="prepare", done=0, total=0),

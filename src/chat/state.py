@@ -27,6 +27,7 @@ class ChatState(TypedDict, total=False):
     search_query: str                           # what is sent to Pinecone (rewritten on retries)
     route: str                                  # "documents" | "web" | "conversation"
     categories: list[str]                       # [] = search all categories (the user may read)
+    analyzed_categories: list[str]              # what analysis found; kept when a retry widens `categories`
     denied_categories: list[str]                # asked about, but outside allowed_categories
     documents: list[dict]                       # retrieved (then graded) passages
     retrieval_info: dict                        # candidates fetched, passages returned, whether re-ranked

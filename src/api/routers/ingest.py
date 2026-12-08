@@ -99,6 +99,15 @@ async def upload(category: Annotated[str, Form(description="Category slug")],
 @router.post("/run", response_model=JobOut, status_code=status.HTTP_202_ACCEPTED,
              summary="Ingest the data folder as a job: all or some categories, force, prune, refit BM25")
 async def run(data: RunIn, access: Reindexer, db: DB, worker: Worker, ip: ClientIP) -> JobOut:
+    if not access.all_categories:
+        # prune and refit_sparse act on the whole index whatever `categories` says
+        if data.prune or data.refit_sparse:
+            raise Forbidden("prune and refit_sparse affect every category; they need access to all of them",
+                            code="category_forbidden")
+        if data.categories is None:  # "all" means all of the caller's categories, not every category
+            if not access.categories:
+                raise Forbidden("Your roles don't grant any categories to ingest", code="no_categories")
+            data = data.model_copy(update={"categories": sorted(access.categories)})
     if data.categories is not None:
         registry = await catalog.load_registry(db)
         for slug in data.categories:

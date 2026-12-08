@@ -125,11 +125,15 @@ def search_scope(state: dict) -> list[str] | None:
 
 
 def web_allowed(state: dict, settings: Settings) -> bool:
-    """Web search needs a key, the user's permission, and must never see resume questions."""
+    """Web search needs a key, the user's permission, and must never see resume questions.
+
+    `analyzed_categories` matters after a retry widened the search: the question is still about resumes.
+    """
     return (
         settings.web_search_available
         and state.get("allow_web", True)
         and "cv" not in (search_scope(state) or [])
+        and "cv" not in (state.get("analyzed_categories") or [])
     )
 
 
@@ -215,7 +219,7 @@ class ChatNodes:
     # START -> analyze (in parallel with guard)
     def analyze(self, state: ChatState) -> dict:
         latest = message_text(state["messages"][-1])
-        reset = {"documents": [], "web_results": [], "rewrites": 0, "denied_categories": []}
+        reset = {"documents": [], "web_results": [], "rewrites": 0, "denied_categories": [], "analyzed_categories": []}
         allowed = state.get("allowed_categories")
         if len(latest) > self.settings.max_question_chars or allowed == []:
             return {"question": latest[:200], "search_query": "", "route": "documents", "categories": [], **reset}
@@ -232,6 +236,7 @@ class ChatNodes:
             log.warning("Query analysis failed, searching all documents: %s", exc)
             question, route, categories = latest, "documents", []
 
+        reset["analyzed_categories"] = list(categories)
         if allowed is not None and route != "conversation":
             reset["denied_categories"] = [c for c in categories if c not in allowed]
             categories = [c for c in categories if c in allowed]

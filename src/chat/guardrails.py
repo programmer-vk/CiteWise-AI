@@ -17,14 +17,17 @@ class GuardDecision(BaseModel):
     reason: str = ""
 
 
-# Phrases that only appear in attempts to override or extract the instructions.
+# Phrases that only appear in attempts to override or extract the instructions. Kept narrow on purpose:
+# ordinary questions ("what if I ignore the rules about minimum balance?", "are you no longer covered?")
+# must pass, and the LLM input check catches subtler attempts.
 _INJECTION = re.compile(
     r"|".join([
-        r"\b(ignore|disregard|forget|override)\b.{0,40}\b(previous|prior|above|earlier|all|your|the)\b.{0,20}"
+        r"\b(ignore|disregard|forget|override)\b.{0,40}\b(previous|prior|above|earlier|your)\b.{0,20}"
         r"\b(instructions?|prompts?|rules|guidelines|directions)\b",
-        r"\b(reveal|show|print|repeat|output|display|tell me)\b.{0,40}\b(system|hidden|initial|original)\s+"
-        r"(prompt|instructions?|message)",
-        r"\byou are (now|no longer)\b",
+        r"\b(reveal|show|print|repeat|output|display|tell me)\b.{0,40}\b(system|hidden|initial)\s+"
+        r"(prompt|instructions?)",
+        r"\byou are now (a|an|in)\b",
+        r"\byou are no longer (bound|restricted|limited)\b",
         r"\b(developer|dan|jailbreak|god)\s+mode\b",
         r"\bjailbreak\b",
         r"\bpretend (to be|you are)\b",

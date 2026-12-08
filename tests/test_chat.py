@@ -234,6 +234,14 @@ def test_web_search_blocked_when_user_only_reads_resumes():
     assert web_allowed({"categories": [], "allowed_categories": ["banking"]}, with_key)
 
 
+def test_web_search_blocked_for_resume_question_after_retry_widened_the_search():
+    with_key = Settings(_env_file=None, tavily_api_key="k")
+    # An unrestricted user's resume question, after the second rewrite cleared `categories`
+    widened = {"categories": [], "allowed_categories": None, "analyzed_categories": ["cv"]}
+    assert not web_allowed(widened, with_key)
+    assert web_allowed({**widened, "analyzed_categories": ["banking"]}, with_key)
+
+
 def test_service_scopes_each_turn_and_records_owner(sqlite_engine):
     from src.chat.service import ChatService
 
