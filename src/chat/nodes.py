@@ -141,8 +141,9 @@ def web_allowed(state: dict, settings: Settings) -> bool:
 
 class ChatNodes:
     def __init__(self, settings: Settings | None = None, searcher=None, answer_llm=None, fast_llm=None,
-                 web=None, registry: CategoryRegistry | None = None, attachments=None):
+                 web=None, registry: CategoryRegistry | None = None, attachments=None, cache=None):
         self.settings = settings or get_settings()
+        self.cache = cache  # AnswerCache, or None (no caching: tests, evaluation)
         self._registry = registry
         self._searcher = searcher
         self.attachments = attachments  # AttachmentService; ChatService sets it (None = no attachment support)
@@ -219,7 +220,8 @@ class ChatNodes:
     # START -> analyze (in parallel with guard)
     def analyze(self, state: ChatState) -> dict:
         latest = message_text(state["messages"][-1])
-        reset = {"documents": [], "web_results": [], "rewrites": 0, "denied_categories": [], "analyzed_categories": []}
+        reset = {"documents": [], "web_results": [], "rewrites": 0, "denied_categories": [], "analyzed_categories": [],
+                 "cache_info": None, "cache_hit": None}
         allowed = state.get("allowed_categories")
         if len(latest) > self.settings.max_question_chars or allowed == []:
             return {"question": latest[:200], "search_query": "", "route": "documents", "categories": [], **reset}
@@ -277,6 +279,35 @@ class ChatNodes:
                                category_list=self.category_descriptions(allowed))
         message = AIMessage(text.strip(), id=str(uuid.uuid4()))
         return {"messages": [message], "sources": {message.id: []}}
+
+    def cache_lookup(self, state: ChatState) -> dict:
+        """Answer from the semantic cache when an earlier question asked for exactly the same information."""
+        try:
+            result = self.cache.lookup(state["question"], state.get("allowed_categories"))
+        except Exception as exc:  # noqa: BLE001 - the cache must never break a turn: answer normally
+            log.warning("Answer cache lookup failed: %s", exc)
+            return {"cache_info": None, "cache_hit": None}
+        if result.hit is None:
+            return {"cache_info": {"embedding": result.embedding, "version": result.version}, "cache_hit": None}
+        hit = result.hit
+        message = AIMessage(hit.answer, id=str(uuid.uuid4()), additional_kwargs={"cached_from": hit.question})
+        return {"messages": [message], "sources": {message.id: hit.sources}, "cache_info": None,
+                "cache_hit": {"question": hit.question, "similarity": round(hit.similarity, 3),
+                              "verified_by": hit.verified_by, "entry_id": hit.entry_id}}
+
+    def _store_in_cache(self, state: ChatState, answer: str, sources: list[dict]) -> None:
+        """Cache a first-turn document answer that cites at least one document and used no web results."""
+        info = state.get("cache_info")
+        first_turn = sum(1 for m in state["messages"] if m.type == "human") == 1
+        if (self.cache is None or not info or not sources or state.get("web_results") or state.get("attachments")
+                or state.get("route") != "documents" or not first_turn):
+            return
+        try:
+            self.cache.store(state["question"], state.get("allowed_categories"),
+                             state.get("analyzed_categories") or [], answer, sources, info.get("embedding"),
+                             info["version"])
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Answer not cached: %s", exc)
 
     def retrieve(self, state: ChatState, config: RunnableConfig | None = None) -> dict:
         query = state.get("search_query") or state["question"]
@@ -368,6 +399,7 @@ class ChatNodes:
             response = AIMessage(checked, id=response.id)
 
         sources = select_sources(checked, documents, web_results) if route != "conversation" else []
+        self._store_in_cache(state, checked, sources)
         return {"messages": [response], "sources": {response.id: sources}}
 
     def summarize(self, state: ChatState) -> dict:
@@ -395,7 +427,14 @@ class ChatNodes:
             return "generate"
         if route == "web" and web_allowed(state, self.settings):
             return "web_search"
+        if self.cache is not None and not state.get("attachments"):
+            return "cache_lookup"
         return "retrieve"
+
+    def after_cache(self, state: ChatState) -> str:
+        if not state.get("cache_hit"):
+            return "retrieve"
+        return "summarize" if needs_summary(state, self.settings) else "end"
 
     def after_grade(self, state: ChatState) -> str:
         if state.get("documents"):

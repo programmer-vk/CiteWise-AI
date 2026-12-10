@@ -43,6 +43,7 @@ class Turn(BaseModel):
     role: Literal["user", "assistant"]
     content: str
     sources: list[Source] = []
+    cached_from: str | None = Field(None, description="Answered from the cache: the earlier question it matched")
 
 
 class AttachmentOut(BaseModel):
@@ -82,3 +83,4 @@ class AnswerOut(BaseModel):
     route: str | None = Field(description="'documents', 'web' or 'conversation'")
     question: str | None = Field(description="The question as understood (standalone form)")
     steps: list[str] = Field(description="Progress messages, as streamed by the SSE endpoint")
+    cached: bool = Field(False, description="Answered from the semantic cache (an earlier, identical question)")

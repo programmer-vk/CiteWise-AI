@@ -32,9 +32,12 @@ def can(permission: str) -> bool:
 
 
 def sign_out() -> None:
+    from app import session_cookie
+
     api().logout()
     for key in list(state.keys()):
         del state[key]
+    session_cookie.forget()
 
 
 def show_error(exc: Exception, prefix: str = "") -> None:

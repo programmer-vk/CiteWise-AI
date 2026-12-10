@@ -33,3 +33,5 @@ class ChatState(TypedDict, total=False):
     retrieval_info: dict                        # candidates fetched, passages returned, whether re-ranked
     web_results: list[dict]
     rewrites: int
+    cache_info: dict | None                     # a cache miss: the question's embedding and index version
+    cache_hit: dict | None                      # answered from the cache: what matched

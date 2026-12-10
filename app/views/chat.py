@@ -108,6 +108,9 @@ if attachments:
 for turn in history:
     with st.chat_message(turn["role"]):
         st.markdown(md(turn["content"]))
+        if turn.get("cached_from"):
+            st.caption(f":material/bolt: Answered instantly from the cache: same question as "
+                       f"“{md(turn['cached_from'])}” asked earlier.")
         render_sources(turn["sources"])
 
 

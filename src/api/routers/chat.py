@@ -180,7 +180,8 @@ async def ask(data: MessageIn, turn: ClaimedTurn, access: Chatter, service: Chat
         raise ChatFailed(FAILED_MESSAGE)
     conversation = await run_in_threadpool(service.get_conversation, turn.thread_id)
     return AnswerOut(conversation=ConversationOut.of(conversation), answer=done.text, sources=_sources(done.data),
-                     route=done.data.get("route"), question=done.data.get("question"), steps=steps)
+                     route=done.data.get("route"), question=done.data.get("question"), steps=steps,
+                     cached=bool(done.data.get("cached")))
 
 
 @router.post(
@@ -190,7 +191,8 @@ async def ask(data: MessageIn, turn: ClaimedTurn, access: Chatter, service: Chat
         "Events, each with a JSON `data` payload:\n\n"
         "- `status`: `{\"text\"}`, a progress step (e.g. *Re-ranked 30 candidates → top 8 passages*)\n"
         "- `token`: `{\"text\"}`, the next piece of the answer\n"
-        "- `done`: `{\"conversation\", \"answer\", \"sources\", \"route\", \"question\"}`, always last on success. "
+        "- `done`: `{\"conversation\", \"answer\", \"sources\", \"route\", \"question\", \"cached\"}`, always last "
+        "on success. "
         "Fixed replies (refusals) arrive only here, without `token` events.\n"
         "- `error`: `{\"code\", \"message\", \"request_id\"}`, last on failure\n\n"
         "If the client disconnects, the answer still finishes and is saved in the conversation."
@@ -207,7 +209,8 @@ async def _sse(event: ChatEvent, service: ChatService, thread_id: str, request: 
         conversation = await run_in_threadpool(service.get_conversation, thread_id)
         payload = {"conversation": ConversationOut.of(conversation).model_dump(mode="json"), "answer": event.text,
                    "sources": [s.model_dump(mode="json") for s in _sources(event.data)],
-                   "route": event.data.get("route"), "question": event.data.get("question")}
+                   "route": event.data.get("route"), "question": event.data.get("question"),
+                   "cached": bool(event.data.get("cached"))}
     elif event.kind == "error":  # the details are in the server log; never sent to the client
         payload = {"code": ChatFailed.code, "message": FAILED_MESSAGE,
                    "request_id": getattr(request.state, "request_id", None)}

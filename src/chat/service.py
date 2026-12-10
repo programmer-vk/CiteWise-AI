@@ -46,6 +46,8 @@ def describe_step(node: str, update: dict) -> str | None:
         cats = ", ".join(update.get("categories") or []) or "all categories"
         where = "the web" if update.get("route") == "web" else cats
         return f"Understood as: {update.get('question', '')} ({where})"
+    if node == "cache_lookup" and update.get("cache_hit"):
+        return f"Answered from the cache: same question as “{update['cache_hit']['question']}”"
     if node == "retrieve":
         info = update.get("retrieval_info") or {}
         attached = f" + {info['attached']} from attached files" if info.get("attached") else ""
@@ -68,13 +70,20 @@ def describe_step(node: str, update: dict) -> str | None:
 class ChatService:
     def __init__(self, settings: Settings | None = None, nodes: ChatNodes | None = None,
                  checkpointer=None, conversations: ConversationStore | None = None,
-                 attachments: AttachmentService | None = None, usage_log: UsageLog | None = None):
+                 attachments: AttachmentService | None = None, usage_log: UsageLog | None = None,
+                 cache=None):
         self.settings = settings or get_settings()
         configure_tracing(self.settings)
         self.checkpointer = checkpointer or postgres_checkpointer(self.settings)
         self.conversations = conversations or ConversationStore()
         self.attachments = attachments or AttachmentService(self.settings, self.conversations.engine)
+        if nodes is None and cache is None and self.settings.answer_cache_enabled:
+            from src.chat.cache import AnswerCache
+
+            cache = AnswerCache(self.settings, self.conversations.engine)
         self.nodes = nodes or ChatNodes(self.settings)
+        if cache is not None:
+            self.nodes.cache = cache
         if self.nodes.attachments is None:
             self.nodes.attachments = self.attachments
         self.graph = build_graph(self.nodes, self.checkpointer)
@@ -155,7 +164,8 @@ class ChatService:
                 turns.append({"role": "user", "content": message_text(message), "sources": []})
             elif message.type == "ai":
                 turns.append({"role": "assistant", "content": message_text(message),
-                              "sources": sources.get(message.id, [])})
+                              "sources": sources.get(message.id, []),
+                              "cached_from": message.additional_kwargs.get("cached_from")})
         return turns
 
     def _title(self, question: str) -> str:
@@ -194,6 +204,9 @@ class ChatService:
                                 yield ChatEvent("token", token)
                     else:
                         for node, update in payload.items():
+                            if node == "cache_lookup":  # embedded to look it up, unless the text was identical
+                                hit = (update or {}).get("cache_hit") or {}
+                                searches += hit.get("verified_by") != "identical"
                             if node == "retrieve":
                                 searches += 1
                                 reranks += bool(((update or {}).get("retrieval_info") or {}).get("reranked"))
@@ -222,5 +235,6 @@ class ChatService:
             "sources": (state.get("sources") or {}).get(last.id, []),
             "route": state.get("route"),
             "question": state.get("question"),
+            "cached": bool(state.get("cache_hit")),
             "title": conversation.title if conversation else "",
         })

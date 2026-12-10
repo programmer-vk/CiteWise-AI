@@ -154,6 +154,13 @@ class Settings(BaseSettings):
     tavily_max_results: int = Field(5, ge=1, le=20)
     tavily_search_depth: Literal["basic", "advanced"] = "basic"
 
+    # Semantic answer cache (src/chat/cache.py): reuse an answer when a new question asks for exactly the
+    # same information. Candidates come from embedding similarity; the fast model must confirm each one.
+    answer_cache_enabled: bool = True
+    answer_cache_similarity: float = Field(0.65, ge=0.5, le=1.0)   # candidates only; the model check decides
+    answer_cache_max_verify: int = Field(2, ge=1, le=5)            # candidates checked by the model per question
+    answer_cache_ttl_hours: int = Field(168, ge=1)
+
     # Answer-quality evaluation (PLAN_EVAL.md, config/eval.yaml): judges are tried in this order; free
     # ones first, the paid OpenAI key last and capped at eval_max_usd per run.
     gemini_api_key: SecretStr | None = None

@@ -17,6 +17,7 @@ if str(ROOT) not in sys.path:
 import httpx  # noqa: E402
 import streamlit as st  # noqa: E402
 
+from app import session_cookie  # noqa: E402
 from app.api_client import ApiError  # noqa: E402
 from app.shared import api, can, sign_out, state  # noqa: E402
 from config.settings import get_settings  # noqa: E402
@@ -28,6 +29,7 @@ st.set_page_config(page_title="CiteWise", page_icon=str(ROOT / "app" / "static" 
                    menu_items={"Get help": None, "Report a bug": None, "About": "CiteWise: answers with citations."})
 
 client = api()
+session_cookie.restore(client)  # a reload opens a new session: sign in again from the cookie
 state.me = None
 if client.signed_in:
     try:
@@ -39,6 +41,8 @@ if client.signed_in:
     except httpx.HTTPError:
         st.error(f"Can't reach the API at {get_settings().api_base_url}. Start it with `python -m scripts.run_api`.")
         st.stop()
+
+session_cookie.sync(client)  # keep the cookie in step with the (rotating) refresh token
 
 user = state.me
 if user is None:

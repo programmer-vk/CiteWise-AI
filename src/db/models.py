@@ -272,3 +272,22 @@ class UsageEvent(Base):
     thread_id: Mapped[str | None] = mapped_column(String(64))
     usage: Mapped[dict] = mapped_column(JSONType, default=dict)            # Usage.to_dict(): tokens per model, units
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+
+
+class AnswerCacheRow(Base):
+    """A cached answer, reused for questions that ask for exactly the same information (src/chat/cache.py)."""
+
+    __tablename__ = "answer_cache"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+    scope: Mapped[str] = mapped_column(String(512), index=True)            # the categories the asker may read
+    index_version: Mapped[str] = mapped_column(String(64), index=True)     # documents changed -> entries unused
+    categories: Mapped[list[str]] = mapped_column(JSONType, default=list)  # what the question was routed to
+    question: Mapped[str] = mapped_column(Text)                           # the standalone question
+    question_norm: Mapped[str] = mapped_column(Text)
+    embedding: Mapped[list[float]] = mapped_column(JSONType)
+    answer: Mapped[str] = mapped_column(Text)
+    sources: Mapped[list[dict]] = mapped_column(JSONType, default=list)
+    hits: Mapped[int] = mapped_column(Integer, default=0)
+    last_hit_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

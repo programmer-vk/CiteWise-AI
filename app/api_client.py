@@ -64,6 +64,10 @@ class ApiClient:
         self.tokens["access_token"] = pair["access_token"]
         self.tokens["refresh_token"] = pair["refresh_token"]
 
+    def refresh(self) -> bool:
+        """Exchange the refresh token for new tokens (e.g. a refresh token restored from a cookie)."""
+        return self._refresh()
+
     def _refresh(self) -> bool:
         refresh_token = self.tokens.get("refresh_token")
         if not refresh_token:
