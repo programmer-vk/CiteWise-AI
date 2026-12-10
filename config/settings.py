@@ -154,6 +154,14 @@ class Settings(BaseSettings):
     tavily_max_results: int = Field(5, ge=1, le=20)
     tavily_search_depth: Literal["basic", "advanced"] = "basic"
 
+    # Answer-quality evaluation (PLAN_EVAL.md, config/eval.yaml): judges are tried in this order; free
+    # ones first, the paid OpenAI key last and capped at eval_max_usd per run.
+    gemini_api_key: SecretStr | None = None
+    groq_api_key: SecretStr | None = None
+    openrouter_api_key: SecretStr | None = None
+    eval_judge_chain: str = "gemini,groq,openai"
+    eval_max_usd: float = Field(1.0, ge=0)
+
     @field_validator("chat_temperature", mode="before")
     @classmethod
     def _empty_temperature_is_none(cls, value):

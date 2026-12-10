@@ -1,0 +1,46 @@
+# Answer-quality evaluation (PLAN_EVAL.md). API keys live in .env; everything else is here.
+
+# A question passes when every metric it was scored on reaches its threshold.
+thresholds:
+  faithfulness: 0.85          # share of the answer's claims supported by the retrieved passages
+  answer_correctness: 0.70    # RAGAS factual correctness, recall mode: share of the reference's facts the answer states
+  context_recall: 0.80        # share of the reference answer's claims found in the retrieved passages
+  context_precision: 0.60     # relevant passages ranked above irrelevant ones
+  # answer_relevancy is reported but doesn't decide pass/fail: it is embedding-based and marks down
+  # complete answers that add correct detail (e.g. a full rate table for "what interest do I earn?").
+
+# Judges, tried in the order of EVAL_JUDGE_CHAIN (default: gemini,groq,openai). A judge whose key is not
+# set is skipped. When a judge's quota runs out (HTTP 429 after retries) the run moves to the next one;
+# paid judges stop at EVAL_MAX_USD per run. All speak the OpenAI chat API.
+judges:
+  gemini:
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    key_env: GEMINI_API_KEY                 # Google AI Studio key (free tier, no card)
+    model: gemini-flash-latest              # alias for the current Flash model
+    paid: false
+    rpm: 5                                  # requests per minute (free tier); the runner throttles to this
+    concurrency: 1
+  groq:
+    base_url: https://api.groq.com/openai/v1
+    key_env: GROQ_API_KEY
+    model: openai/gpt-oss-120b
+    paid: false
+    rpm: 10
+    concurrency: 1
+  openrouter:
+    base_url: https://openrouter.ai/api/v1
+    key_env: OPENROUTER_API_KEY
+    model: ""                               # set a ":free" model id to use it, e.g. from openrouter.ai/models?max_price=0
+    paid: false
+    rpm: 10
+    concurrency: 1
+  openai:
+    base_url: https://api.openai.com/v1
+    key_env: OPENAI_API_KEY                 # the key CiteWise already uses
+    model: gpt-4.1-mini
+    paid: true
+    rpm: 300
+    concurrency: 4
+
+# Embeddings for answer relevancy (OpenAI; costs a fraction of a cent per run).
+embedding_model: text-embedding-3-small

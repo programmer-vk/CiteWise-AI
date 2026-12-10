@@ -1,0 +1,19 @@
+# Prices used to compute evaluation and usage costs, in USD.
+# Checked: 2026-12-10 against the providers' published list prices as known then. Prices change:
+# update this file (and the date) when they do. Stored runs keep the cost computed at the time.
+
+# Per 1 million tokens. Model names returned by the API carry date suffixes (gpt-4.1-mini-2025-04-14);
+# they match the longest key they start with.
+models:
+  gpt-4.1:                {input: 2.00, output: 8.00}
+  gpt-4.1-mini:           {input: 0.40, output: 1.60}
+  gpt-4.1-nano:           {input: 0.10, output: 0.40}
+  gpt-4o:                 {input: 2.50, output: 10.00}
+  gpt-4o-mini:            {input: 0.15, output: 0.60}
+  text-embedding-3-small: {input: 0.02, output: 0}
+  text-embedding-3-large: {input: 0.13, output: 0}
+
+# Per unit (one request).
+units:
+  pinecone_rerank: 0.002      # bge-reranker-v2-m3, per rerank request
+  tavily_search: 0.008        # one basic search (web search is off during evaluation)

@@ -56,3 +56,6 @@ pwdlib[argon2]>=0.2
 langgraph>=1.0
 langgraph-checkpoint-sqlite>=3.0
 langchain-tavily>=0.2
+
+# --- Answer-quality evaluation (PLAN_EVAL.md) ---
+ragas==0.4.4                      # pinned: its metrics API changes between minor versions
