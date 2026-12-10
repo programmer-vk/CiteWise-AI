@@ -2,7 +2,8 @@
 
 Providers come from config/eval.yaml and are tried in the order of EVAL_JUDGE_CHAIN. A provider without
 an API key is skipped. When a provider's quota runs out (HTTP 429 that survives the client's retries with
-backoff) or its key is rejected, every later call goes to the next provider. Paid providers stop once the
+backoff), it stays overloaded or down (HTTP 5xx after retries), or its key is rejected, every later call goes to
+the next provider. Paid providers stop once the
 run's paid spending reaches EVAL_MAX_USD. Every call's token usage is recorded per provider.
 """
 
@@ -137,7 +138,7 @@ def _status_codes(exc: BaseException) -> set[int]:
         if isinstance(status, int):
             codes.add(status)
         text = str(e)
-        for code in (401, 403, 429):
+        for code in (401, 403, 429, 500, 502, 503, 504):
             if f"Error code: {code}" in text or f"'code': {code}" in text:
                 codes.add(code)
         stack += [e.__cause__, e.__context__, getattr(e, "last_exception", None)]
@@ -249,6 +250,8 @@ class JudgeChain:
                 codes = _status_codes(exc)
                 if 429 in codes:
                     self._exhaust(provider, "quota or rate limit (HTTP 429)")
+                elif codes & {500, 502, 503, 504}:  # still failing after the client's retries: overloaded or down
+                    self._exhaust(provider, f"unavailable (HTTP {min(codes & {500, 502, 503, 504})})")
                 elif codes & {401, 403}:
                     self._exhaust(provider, f"key rejected (HTTP {min(codes & {401, 403})})")
                 else:

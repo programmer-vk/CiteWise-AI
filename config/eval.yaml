@@ -16,7 +16,7 @@ judges:
   gemini:
     base_url: https://generativelanguage.googleapis.com/v1beta/openai/
     key_env: GEMINI_API_KEY                 # Google AI Studio key (free tier, no card)
-    model: gemini-flash-latest              # alias for the current Flash model
+    model: gemini-2.5-flash                 # a pinned model: the gemini-flash-latest alias was often overloaded (503)
     paid: false
     rpm: 5                                  # requests per minute (free tier); the runner throttles to this
     concurrency: 1

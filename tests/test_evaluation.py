@@ -85,7 +85,7 @@ def test_status_codes_are_found_through_wrapped_exceptions():
         assert 429 in _status_codes(outer)
 
 
-@pytest.mark.parametrize("status, reason", [(429, "quota"), (401, "key rejected")])
+@pytest.mark.parametrize("status, reason", [(429, "quota"), (401, "key rejected"), (503, "unavailable")])
 def test_judge_moves_to_the_next_provider_on_quota_or_key_errors(status, reason):
     judges, used = chain(), []
 
@@ -97,7 +97,7 @@ def test_judge_moves_to_the_next_provider_on_quota_or_key_errors(status, reason)
 
     value, provider = asyncio.run(judges.call(fn))
     assert (value, provider.name, used) == (0.9, "openai", ["gemini", "openai"])
-    assert judges.switches[0]["from"] == "gemini:gemini-flash-latest" and reason in judges.switches[0]["reason"]
+    assert judges.switches[0]["from"].startswith("gemini:") and reason in judges.switches[0]["reason"]
     asyncio.run(judges.call(fn))
     assert used[-1] == "openai", "an exhausted judge is not tried again"
 
