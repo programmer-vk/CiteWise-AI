@@ -9,10 +9,12 @@
     python -m scripts.eval_rag --resume <run-id>        # continue a paused or interrupted run
     python -m scripts.eval_rag --list                   # previous runs
     python -m scripts.eval_rag --show <run-id>          # print a saved run
+    python -m scripts.eval_rag --import-json            # copy runs saved as JSON (artifacts/eval_runs) into the database
 
 Judges (config/eval.yaml) are tried in the order of EVAL_JUDGE_CHAIN, free first: set GEMINI_API_KEY and/or
 GROQ_API_KEY in .env. When their quota runs out the run moves to the paid OpenAI key, capped by EVAL_MAX_USD.
-Runs are saved to artifacts/eval_runs/ after every question.
+Runs are saved to PostgreSQL (eval_runs, eval_results) after every question; --file-store keeps them as JSON
+in artifacts/eval_runs/ instead (no database needed).
 """
 
 import argparse
@@ -23,7 +25,8 @@ from config import get_settings
 from src.evaluation.dataset import load_dataset
 from src.evaluation.evaluate import run_evaluation, stratified
 from src.evaluation.judge import load_eval_config
-from src.evaluation.report import RunStore
+from src.common.usage_log import UsageLog
+from src.evaluation.report import DbRunStore, FileRunStore
 from src.evaluation.scoring import RAGAS_METRICS
 
 LABELS = {"faithfulness": "Faithfulness", "answer_correctness": "Answer correctness",
@@ -101,12 +104,23 @@ def main() -> int:
     parser.add_argument("--resume", metavar="RUN_ID", help="continue a paused or interrupted run")
     parser.add_argument("--list", action="store_true", help="list saved runs")
     parser.add_argument("--show", metavar="RUN_ID", help="print a saved run")
+    parser.add_argument("--file-store", action="store_true", help="keep runs as JSON files, not in the database")
+    parser.add_argument("--import-json", action="store_true", help="copy JSON runs from artifacts/eval_runs into the database")
     args = parser.parse_args()
 
     settings = get_settings()
-    store = RunStore(settings.artifacts_dir / "eval_runs")
+    files = FileRunStore(settings.artifacts_dir / "eval_runs")
+    store = files if args.file_store else DbRunStore()
+    usage_log = None if args.file_store else UsageLog()
     thresholds = (load_eval_config().get("thresholds") or {}) | {"refusal_accuracy": 1.0, "abstain_accuracy": 1.0}
 
+    if args.import_json:
+        imported = 0
+        for path in sorted(files.directory.glob("*.json")):
+            store.save(files.load(path.stem))
+            imported += 1
+        print(f"Imported {imported} run(s) into the database.")
+        return 0
     if args.list:
         for run in store.list():
             o = (run.get("summary") or {}).get("overall") or {}
@@ -138,7 +152,7 @@ def main() -> int:
 
     run = asyncio.run(run_evaluation(settings, dataset, store, questions=questions, run_id=args.resume,
                                      use_judge=not args.no_judge, chain=args.judge_chain, max_usd=args.max_usd,
-                                     progress=progress))
+                                     progress=progress, usage_log=usage_log))
     print_run(run, thresholds)
     if run["status"] == "paused_quota":
         return 2

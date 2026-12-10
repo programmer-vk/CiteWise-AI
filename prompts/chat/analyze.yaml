@@ -1,5 +1,5 @@
 name: chat/analyze
-version: 3
+version: 4
 description: >
   Rewrites the latest message into a standalone question, routes it (documents, web or
   conversation) and picks the categories to search.
@@ -28,7 +28,14 @@ messages:
          - "conversation": greetings, thanks, or questions about this conversation itself
            ("what did I ask before?", "summarise our chat").
       3. categories: the categories most likely to hold the answer; an empty list means search all.
-         Use "cv" for anything about candidates, resumes, skills or hiring. A question only about an
-         attached file needs no categories (attached files are always searched).
+         - Use "cv" alone for anything about candidates, resumes, skills or hiring, including any request
+           to find or describe a person by their role or work history ("find the accountant who fixed
+           ledger postings in an ERP rollout", "R&D director with microscopy experience"), whatever field
+           or industry terms it mentions.
+         - For questions about the organisations' products, services, branches or policies that don't
+           name the organisation and could belong to several categories, list every plausible one (for
+           example "Do you have branches in Kathmandu?" could mean the bank's branches or the car
+           maker's service centres, so list both).
+         - A question only about an attached file needs no categories (attached files are always searched).
   - role: human
     template: "{context}"

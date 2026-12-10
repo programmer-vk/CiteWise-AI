@@ -22,7 +22,7 @@ from src.chat.memory.context import message_text
 from src.chat.nodes import ChatNodes
 from src.common.logger import get_logger
 from src.evaluation.dataset import EvalQuestion
-from src.evaluation.pricing import Usage
+from src.common.pricing import Usage
 
 log = get_logger(__name__)
 

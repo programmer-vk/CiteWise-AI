@@ -6,7 +6,8 @@ Types are portable (JSON instead of ARRAY, JSONB on PostgreSQL) so unit tests ca
 
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, MetaData, String, Text, func
+from sqlalchemy import (JSON, Boolean, DateTime, Float, ForeignKey, Integer, MetaData, String, Text, UniqueConstraint,
+                        func)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -219,3 +220,55 @@ class AuditLog(Base):
     details: Mapped[dict] = mapped_column(JSONType, default=dict)
     ip: Mapped[str] = mapped_column(String(64), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+# ---------- evaluation and usage (PLAN_EVAL.md) ----------
+
+class EvalRunRow(Base):
+    """One answer-quality evaluation run: its configuration snapshot, summary, judge use and spend."""
+
+    __tablename__ = "eval_runs"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)          # e.g. 20261210-134534-341ddf
+    status: Mapped[str] = mapped_column(String(16), index=True)            # running|completed|paused_quota|interrupted|failed
+    started_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    job_id: Mapped[int | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    config: Mapped[dict] = mapped_column(JSONType, default=dict)            # models, retrieval settings, judges, git sha
+    options: Mapped[dict] = mapped_column(JSONType, default=dict)          # chain, use_judge (needed to resume)
+    question_ids: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    summary: Mapped[dict | None] = mapped_column(JSONType)
+    judge_usage: Mapped[dict] = mapped_column(JSONType, default=dict)
+    judge_switches: Mapped[list[dict]] = mapped_column(JSONType, default=list)
+    paused_reason: Mapped[str | None] = mapped_column(Text)
+    system_cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+    judge_cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+
+
+class EvalResultRow(Base):
+    """One question's answer and scores within a run."""
+
+    __tablename__ = "eval_results"
+    __table_args__ = (UniqueConstraint("run_id", "question_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("eval_runs.id", ondelete="CASCADE"), index=True)
+    question_id: Mapped[str] = mapped_column(String(80))
+    category: Mapped[str | None] = mapped_column(String(64), index=True)
+    behaviour: Mapped[str] = mapped_column(String(16))
+    passed: Mapped[bool | None] = mapped_column(Boolean)
+    data: Mapped[dict] = mapped_column(JSONType, default=dict)             # question, reference, answer, score
+
+
+class UsageEvent(Base):
+    """Tokens and cost of one billable action: a chat turn, an evaluation question, an ingestion run."""
+
+    __tablename__ = "usage_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    kind: Mapped[str] = mapped_column(String(16), index=True)              # chat | eval | ingest
+    thread_id: Mapped[str | None] = mapped_column(String(64))
+    usage: Mapped[dict] = mapped_column(JSONType, default=dict)            # Usage.to_dict(): tokens per model, units
+    cost_usd: Mapped[float] = mapped_column(Float, default=0.0)

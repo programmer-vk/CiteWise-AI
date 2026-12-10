@@ -169,13 +169,34 @@ def test_graph_conversation_route_skips_search():
     ("allowed", "x" * 2500, "too long"),
 ])
 def test_guardrail_refuses_without_searching_or_answering(verdict, question, expected):
-    llm, searcher = FakeLLM(verdict=verdict), FakeSearcher()
+    # Off-topic: query analysis also finds no category (otherwise the gate overrides the guard).
+    llm, searcher = FakeLLM(verdict=verdict, categories=()), FakeSearcher()
     graph = build_graph(ChatNodes(SETTINGS, registry=REGISTRY, searcher=searcher, answer_llm=llm, fast_llm=llm), InMemorySaver())
     state = run_turn(graph, "t", question)
     reply = state["messages"][-1]
     assert expected in reply.content
     assert searcher.calls == [] and llm.answer_inputs == [], "nothing searched, answer model never called"
     assert state["sources"][reply.id] == []
+
+
+@pytest.mark.parametrize("route, categories, answered", [
+    ("documents", ("technical",), True),    # "Where can I find a Velvera shop near me?"
+    ("documents", (), False),               # genuinely off-topic: no category either
+    ("web", (), False),
+])
+def test_off_topic_verdict_is_overridden_when_analysis_matches_a_category(route, categories, answered):
+    llm, searcher = FakeLLM(verdict="off_topic", route=route, categories=categories), FakeSearcher()
+    state = run_turn(make_graph(llm, searcher), "t", "Where can I find a Velvera shop near me?")
+    assert bool(searcher.calls) is answered
+    assert ("only answer questions about the documents" in state["messages"][-1].content) is not answered
+    if answered:
+        assert state["guard_verdict"] == "allowed" and "technical" in state["guard_reason"]
+
+
+def test_unsafe_verdict_is_never_overridden():
+    llm, searcher = FakeLLM(verdict="unsafe", categories=("banking",)), FakeSearcher()
+    state = run_turn(make_graph(llm, searcher), "t", "How do I forge a signature on a cheque?")
+    assert "can't help with that request" in state["messages"][-1].content and searcher.calls == []
 
 
 def test_guardrails_can_be_disabled():
@@ -222,7 +243,7 @@ def test_user_without_categories_is_refused_without_model_calls():
 
 
 def test_off_topic_reply_lists_only_allowed_categories():
-    llm, searcher = FakeLLM(verdict="off_topic"), FakeSearcher()
+    llm, searcher = FakeLLM(verdict="off_topic", categories=()), FakeSearcher()
     state = run_turn(make_graph(llm, searcher), "t", "Weather?", allowed_categories=["banking"])
     reply = state["messages"][-1].content
     assert "- banking:" in reply and "- cv:" not in reply

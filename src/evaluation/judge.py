@@ -19,7 +19,7 @@ from openai import AsyncOpenAI
 
 from config import PROJECT_ROOT, Settings
 from src.common.logger import get_logger
-from src.evaluation.pricing import Pricing, Usage, get_pricing
+from src.common.pricing import Pricing, Usage, get_pricing
 
 log = get_logger(__name__)
 

@@ -236,7 +236,7 @@ Charts use Streamlit's built-in `st.line_chart` and `st.bar_chart`, or Altair, w
 |---|---|---|
 | 1 ✅ | Dataset, with reference drafts, human review and refusal cases | `eval/rag_questions.yaml`: 49 questions drafted; **human review pending** |
 | 2 ✅ | `src/evaluation` runner, pricing and RAGAS scoring, plus `scripts/eval_rag` printing a table; runs are saved as JSON in `artifacts/eval_runs/` until phase 3 | first numbers from the CLI. The first runs already found a guardrail bug: resume searches written as short descriptions were refused as off-topic. Fixed in `input_check` v2. |
-| 3 | Migration (eval_runs, eval_results, usage_events), persistence, chat usage logging | history and real costs stored |
+| 3 ✅ | Migration (eval_runs, eval_results, usage_events), persistence, chat usage logging | history and real costs stored: `DbRunStore` (CLI default; `--import-json` brings in older JSON runs), `UsageLog` records every chat turn, evaluation question and paid judge session, and `UsageLog.summary()` feeds the Usage & cost tab |
 | 4 | API endpoints, permissions, `eval` job type; the demo role gets `view_evaluation` | API complete, with tests |
 | 5 | Streamlit **Quality** page: explainer, Overview, Questions, Usage & cost | dashboard |
 | 6 | A baseline run on GCP; then a rerank on/off comparison run for the story; a README section with the headline numbers | demo-ready |

@@ -9,7 +9,7 @@ from src.chat.nodes import ChatNodes
 from src.evaluation.dataset import EvalDataset, EvalQuestion
 from src.evaluation.evaluate import run_evaluation, stratified
 from src.evaluation.judge import JudgeChain, JudgesExhausted, _status_codes
-from src.evaluation.pricing import Pricing, UnknownPrice, Usage
+from src.common.pricing import Pricing, UnknownPrice, Usage
 from src.evaluation.report import RunStore, summarise
 from src.evaluation.runner import AnswerRecord, EvalRunner
 from src.evaluation.scoring import QuestionScore, Scorer, source_rank
@@ -207,7 +207,7 @@ def test_runner_records_answer_passages_and_citations():
 
 
 def test_runner_marks_refusals_and_uses_no_passages():
-    rec = runner(verdict="off_topic").answer(REFUSE_Q)
+    rec = runner(verdict="off_topic", categories=()).answer(REFUSE_Q)
     assert rec.refused and rec.contexts == [] and rec.guard_verdict == "off_topic"
 
 

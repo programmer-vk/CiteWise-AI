@@ -1,7 +1,6 @@
 """Run an evaluation: answer each question, score it, save after every question, resume when paused."""
 
 import asyncio
-import time
 from collections.abc import Callable
 from itertools import zip_longest
 
@@ -9,8 +8,9 @@ from config import Settings
 from src.common.logger import get_logger
 from src.evaluation.dataset import EvalDataset, EvalQuestion
 from src.evaluation.judge import JudgeChain, JudgesExhausted, load_eval_config
-from src.evaluation.pricing import Usage, get_pricing
-from src.evaluation.report import RunStore, git_sha, summarise
+from src.common.pricing import Usage, get_pricing
+from src.common.usage_log import UsageLog
+from src.evaluation.report import FileRunStore, DbRunStore, git_sha, now_iso, summarise
 from src.evaluation.runner import AnswerRecord, EvalRunner
 from src.evaluation.scoring import JudgeCache, Scorer
 
@@ -48,12 +48,17 @@ def run_config(settings: Settings, dataset: EvalDataset, judge: JudgeChain | Non
     }
 
 
-async def run_evaluation(settings: Settings, dataset: EvalDataset, store: RunStore, *,
+async def run_evaluation(settings: Settings, dataset: EvalDataset, store: FileRunStore | DbRunStore, *,
                          questions: list[EvalQuestion] | None = None, run_id: str | None = None,
                          use_judge: bool = True, chain: str | None = None, max_usd: float | None = None,
                          runner: EvalRunner | None = None, judge: JudgeChain | None = None,
-                         progress: ProgressFn | None = None) -> dict:
-    """Start a new run over `questions`, or resume `run_id`. Returns the saved run."""
+                         progress: ProgressFn | None = None, usage_log: UsageLog | None = None,
+                         started_by: int | None = None, job_id: int | None = None) -> dict:
+    """Start a new run over `questions`, or resume `run_id`. Returns the saved run.
+
+    With a `usage_log`, each answered question (kind "eval") and this session's judge calls
+    (kind "eval_judge") are recorded as usage events, so evaluations show up on the Usage & cost page.
+    """
     eval_config = load_eval_config()
     pricing = get_pricing()
     by_id = {q.id: q for q in dataset.questions}
@@ -75,8 +80,8 @@ async def run_evaluation(settings: Settings, dataset: EvalDataset, store: RunSto
     if not use_judge:
         judge = None
     if run is None:
-        run = store.new(run_config(settings, dataset, judge), [q.id for q in todo])
-        run["options"] = {"chain": chain, "use_judge": use_judge}
+        run = store.new(run_config(settings, dataset, judge), [q.id for q in todo],
+                        options={"chain": chain, "use_judge": use_judge}, started_by=started_by, job_id=job_id)
     run["status"] = "running"
     store.save(run)
 
@@ -105,6 +110,9 @@ async def run_evaluation(settings: Settings, dataset: EvalDataset, store: RunSto
                 record = AnswerRecord(**done["answer"])
             else:
                 record = await asyncio.to_thread(runner.answer, question)
+                if usage_log:
+                    await asyncio.to_thread(usage_log.record, "eval", Usage.from_dict(record.usage),
+                                            user_id=started_by)
             entry = {"question": question.question, "behaviour": question.behaviour, "category": question.category,
                      "expected_files": question.expected_files, "reference": question.reference,
                      "answer": record.to_dict(), "score": None}
@@ -122,12 +130,14 @@ async def run_evaluation(settings: Settings, dataset: EvalDataset, store: RunSto
             save_progress()
         else:
             run["status"] = "completed"
-            run.pop("paused_reason", None)
+            run["paused_reason"] = None
     finally:
         if run["status"] == "running":  # interrupted (Ctrl+C or a crash): resumable like a pause
             run["status"] = "interrupted"
-        run["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+        run["finished_at"] = now_iso()
         save_progress()
+        if usage_log and judge:
+            usage_log.record("eval_judge", judge.usage(), user_id=started_by)
         if cache:
             cache.close()
         if judge:

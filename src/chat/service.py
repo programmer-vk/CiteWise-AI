@@ -5,6 +5,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Literal
 
+import tiktoken
+from langchain_core.callbacks import UsageMetadataCallbackHandler
 from langchain_core.messages import AIMessageChunk, HumanMessage
 from langsmith import tracing_context
 
@@ -16,6 +18,8 @@ from src.chat.memory.context import message_text
 from src.chat.memory.conversations import DEFAULT_TITLE, Conversation, ConversationStore
 from src.chat.nodes import ChatNodes
 from src.common.logger import get_logger
+from src.common.pricing import Usage
+from src.common.usage_log import UsageLog
 from src.common.tracing import configure_tracing
 
 log = get_logger(__name__)
@@ -64,7 +68,7 @@ def describe_step(node: str, update: dict) -> str | None:
 class ChatService:
     def __init__(self, settings: Settings | None = None, nodes: ChatNodes | None = None,
                  checkpointer=None, conversations: ConversationStore | None = None,
-                 attachments: AttachmentService | None = None):
+                 attachments: AttachmentService | None = None, usage_log: UsageLog | None = None):
         self.settings = settings or get_settings()
         configure_tracing(self.settings)
         self.checkpointer = checkpointer or postgres_checkpointer(self.settings)
@@ -74,6 +78,23 @@ class ChatService:
         if self.nodes.attachments is None:
             self.nodes.attachments = self.attachments
         self.graph = build_graph(self.nodes, self.checkpointer)
+        self.usage_log = usage_log or UsageLog(self.conversations.engine)
+
+    def _record_usage(self, tokens: UsageMetadataCallbackHandler, searches: int, reranks: int, web_searches: int,
+                      question: str, *, user_id: int | None, thread_id: str) -> None:
+        """One usage event per turn: LLM tokens per model, query embeddings, rerank and web search requests."""
+        usage = Usage()
+        for model, meta in tokens.usage_metadata.items():
+            usage.tokens[model] = {"input": meta.get("input_tokens", 0), "output": meta.get("output_tokens", 0),
+                                   "calls": 0}
+        if searches:
+            usage.add_tokens(self.settings.embedding_model,
+                             searches * len(tiktoken.get_encoding("cl100k_base").encode(question)), 0)
+        if reranks:
+            usage.add_unit("pinecone_rerank", reranks)
+        if web_searches:
+            usage.add_unit("tavily_search", web_searches)
+        self.usage_log.record("chat", usage, user_id=user_id, thread_id=thread_id)
 
     @staticmethod
     def new_thread_id() -> str:
@@ -151,6 +172,9 @@ class ChatService:
             allowed_categories: list[str] | None = None) -> Iterator[ChatEvent]:
         """Run one turn. `allowed_categories` limits what is searched (None = every category)."""
         config = self._config(thread_id, user_id)
+        tokens = UsageMetadataCallbackHandler()  # LLM tokens of every node in this turn
+        config["callbacks"] = [tokens]
+        searches = reranks = web_searches = 0
         existing = self.conversations.get(thread_id)
         needs_title = existing is None or (existing.message_count == 0 and existing.title == DEFAULT_TITLE)
         # Always sent, so one turn's access never carries over to the next in the checkpoint.
@@ -170,6 +194,11 @@ class ChatService:
                                 yield ChatEvent("token", token)
                     else:
                         for node, update in payload.items():
+                            if node == "retrieve":
+                                searches += 1
+                                reranks += bool(((update or {}).get("retrieval_info") or {}).get("reranked"))
+                            elif node == "web_search":
+                                web_searches += 1
                             status = describe_step(node, update or {})
                             if status:
                                 yield ChatEvent("status", status)
@@ -185,6 +214,8 @@ class ChatService:
 
         state = self.graph.get_state(config).values
         last = state["messages"][-1]
+        self._record_usage(tokens, searches, reranks, web_searches, state.get("question") or text,
+                           user_id=user_id, thread_id=thread_id)
         self.conversations.touch(thread_id, len(state["messages"]))
         conversation = self.conversations.get(thread_id)
         yield ChatEvent("done", message_text(last), {

@@ -243,7 +243,18 @@ class ChatNodes:
         return {"question": question, "search_query": question, "route": route, "categories": categories, **reset}
 
     def gate(self, state: ChatState) -> dict:
-        """Join point after guard and analyze have both finished."""
+        """Join point after guard and analyze have both finished.
+
+        An "off_topic" verdict stands only if query analysis also found no category for the question.
+        The guard sees one-line category descriptions, so customer phrasings without the right keywords
+        ("Where can I find a Velvera shop near me?", "Find the accountant who fixed ledger postings")
+        look off-topic to it, while analysis maps them to a category. Genuinely off-topic questions get
+        no category from either. "unsafe" and "too_long" are never overridden.
+        """
+        analysed = state.get("analyzed_categories") or []
+        if state.get("guard_verdict") == "off_topic" and analysed and state.get("route") == "documents":
+            return {"guard_verdict": "allowed",
+                    "guard_reason": f"guard said off-topic; query analysis matched {', '.join(analysed)}"}
         return {}
 
     def refuse(self, state: ChatState) -> dict:
