@@ -39,6 +39,13 @@ fi
 if secret_exists citewise-tavily-api-key; then
   secrets+=",TAVILY_API_KEY=citewise-tavily-api-key:latest"
 fi
+# Free evaluation judges (config/eval.yaml); without them evaluations use the paid OpenAI key.
+if secret_exists citewise-gemini-api-key; then
+  secrets+=",GEMINI_API_KEY=citewise-gemini-api-key:latest"
+fi
+if secret_exists citewise-groq-api-key; then
+  secrets+=",GROQ_API_KEY=citewise-groq-api-key:latest"
+fi
 task_secrets="$secrets"
 if secret_exists citewise-admin-password; then
   task_secrets+=",ADMIN_PASSWORD=citewise-admin-password:latest"   # only the one-off job sees it

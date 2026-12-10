@@ -3,9 +3,10 @@
     python -m scripts.create_demo_user --password-env DEMO_PASSWORD                   # Cloud Run job
     python -m scripts.create_demo_user --username guest --exclude cv,banking --password-env DEMO_PASSWORD
 
-The account gets one role, `demo` by default: chat and search only (no uploads, no file management, no
-administration), in every category except the excluded ones (resumes by default). Running it again resets
-the password, unlocks the account, and brings the role's categories up to date.
+The account gets one role, `demo` by default: chat, search and viewing the Quality page (no uploads, no file
+management, no administration, no starting evaluations), in every category except the excluded ones
+(resumes by default). Running it again resets the password, unlocks the account, and brings the role's
+categories and permissions up to date.
 """
 
 import argparse
@@ -22,7 +23,7 @@ from src.auth.tokens import utcnow
 from src.db.engine import session_scope
 from src.db.models import AuditLog, CategoryRow, Role, RoleCategory, RolePermission, User, UserRole
 
-DEMO_PERMISSIONS = (Permission.CHAT, Permission.SEARCH)
+DEMO_PERMISSIONS = (Permission.CHAT, Permission.SEARCH, Permission.VIEW_EVALUATION)  # view, never run
 
 
 def main() -> int:

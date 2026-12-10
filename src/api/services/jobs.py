@@ -11,6 +11,7 @@ LOCKED on this table, or Redis); the endpoints stay the same.
 import queue
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import asdict
 from datetime import datetime, timezone
 
@@ -85,14 +86,14 @@ class JobStore:
     def __init__(self, engine: Engine | None = None):
         self.engine = engine or get_engine()
 
-    def claim(self, job_id: int) -> dict | None:
-        """Mark a queued job running; returns its params, or None if it isn't queued any more."""
+    def claim(self, job_id: int) -> tuple[str, dict] | None:
+        """Mark a queued job running; returns (type, params), or None if it isn't queued any more."""
         with session_scope(self.engine) as s:
             job = s.get(Job, job_id, with_for_update=True)
             if job is None or job.status != "queued":
                 return None
             job.status, job.started_at, job.stage = "running", _now(), "starting"
-            return dict(job.params or {})
+            return job.type, dict(job.params or {})
 
     def progress(self, job_id: int, stage: str, done: int, total: int) -> None:
         with session_scope(self.engine) as s:
@@ -117,8 +118,11 @@ class JobStore:
 
 
 class JobWorker:
-    def __init__(self, store: JobStore, backend: IngestBackend, settings: Settings, progress_interval: float = 1.0):
+    def __init__(self, store: JobStore, backend: IngestBackend, settings: Settings, progress_interval: float = 1.0,
+                 eval_backend: Callable[[int, dict, Callable], dict] | None = None):
         self.store, self.backend, self.settings = store, backend, settings
+        # Evaluation jobs (type "eval"): (job_id, params, progress) -> report. Built lazily: see _eval_backend.
+        self.eval_backend = eval_backend
         self.progress_interval = progress_interval
         self._queue: queue.Queue[int | None] = queue.Queue()
         self._thread: threading.Thread | None = None
@@ -146,6 +150,13 @@ class JobWorker:
         if self._thread and self._thread.is_alive():
             self._queue.put(None)
 
+    def _eval_backend(self):
+        if self.eval_backend is None:
+            from src.api.services.evaluation import EvalJobBackend
+
+            self.eval_backend = EvalJobBackend(self.settings)
+        return self.eval_backend
+
     def _loop(self) -> None:
         while True:
             job_id = self._queue.get()
@@ -159,10 +170,11 @@ class JobWorker:
                 self._queue.task_done()
 
     def _run(self, job_id: int) -> None:
-        params = self.store.claim(job_id)
-        if params is None:
+        claimed = self.store.claim(job_id)
+        if claimed is None:
             return
-        log.info("Job %s started: %s", job_id, params)
+        job_type, params = claimed
+        log.info("Job %s (%s) started: %s", job_id, job_type, params)
         last = {"at": 0.0, "stage": ""}
 
         def progress(stage: str, done: int, total: int) -> None:
@@ -173,6 +185,16 @@ class JobWorker:
                     self.store.progress(job_id, stage, done, total)
                 except Exception as exc:  # noqa: BLE001 - progress is informational
                     log.warning("Job %s: progress not saved: %s", job_id, exc)
+
+        if job_type == "eval":
+            try:
+                report = self._eval_backend()(job_id, params, progress)
+            except Exception as exc:  # noqa: BLE001
+                log.exception("Evaluation job %s failed", job_id)
+                self.store.fail(job_id, f"{type(exc).__name__}: {exc}")
+            else:
+                self.store.finish(job_id, report)
+            return
 
         try:
             report = self.backend.run(options_from_params(params, self.settings), progress)

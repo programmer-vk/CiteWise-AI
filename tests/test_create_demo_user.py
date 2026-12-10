@@ -33,7 +33,7 @@ def test_demo_user_is_read_only_and_never_sees_resumes(monkeypatch, pg):
     seed_categories(pg)
     assert run(monkeypatch, pg) == 0
     access, password_hash = demo_access(pg)
-    assert access.is_active and access.permissions == {"chat", "search"}
+    assert access.is_active and access.permissions == {"chat", "search", "view_evaluation"}
     assert not access.all_categories and "cv" not in access.categories and "banking" in access.categories
     assert verify_password(PASSWORD, password_hash)[0]
 
@@ -43,7 +43,7 @@ def test_running_again_resets_the_password(monkeypatch, pg):
     run(monkeypatch, pg)
     assert run(monkeypatch, pg, password="another-visit-pass-99") == 0
     access, password_hash = demo_access(pg)
-    assert verify_password("another-visit-pass-99", password_hash)[0] and access.permissions == {"chat", "search"}
+    assert verify_password("another-visit-pass-99", password_hash)[0] and access.permissions == {"chat", "search", "view_evaluation"}
 
 
 def test_refuses_weak_password(monkeypatch, pg):

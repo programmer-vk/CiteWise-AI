@@ -11,6 +11,8 @@ class Permission(StrEnum):
     MANAGE_ROLES = "manage_roles"
     RUN_REINDEX = "run_reindex"              # full re-index, BM25 refit, prune
     VIEW_AUDIT = "view_audit"
+    VIEW_EVALUATION = "view_evaluation"      # the Quality page: evaluation results and usage costs
+    RUN_EVALUATION = "run_evaluation"        # start or resume evaluation runs (spends API credit)
 
 
 ALL_PERMISSIONS = frozenset(Permission)

@@ -20,7 +20,7 @@ from src.api.errors import install_error_handlers
 from src.api.middleware import (REQUEST_ID_HEADER, BodySizeLimitMiddleware, RequestContextMiddleware,
                                 SecurityHeadersMiddleware)
 from src.api.ratelimit import RateLimiter
-from src.api.routers import admin, auth, categories, chat, health, ingest, me, search
+from src.api.routers import admin, auth, categories, chat, evaluation, health, ingest, me, search
 from src.api.services.chat import TurnSlots
 from src.common.logger import configure_logging, get_logger
 
@@ -38,6 +38,8 @@ TAGS = [
     {"name": "index", "description": "What is ingested, per category."},
     {"name": "ingestion", "description": "Preview, upload and ingest files as background jobs; manage ingested files."},
     {"name": "admin", "description": "Sign-up review, users, roles and the audit log."},
+    {"name": "evaluation", "description": "Answer-quality evaluation (RAGAS against ground truth) and usage costs: "
+                                          "viewing needs view_evaluation, starting runs needs run_evaluation."},
     {"name": "health", "description": "Liveness and readiness checks."},
 ]
 UPLOAD_PATHS = ("/ingest/preview", "/ingest/upload", "/attachments")  # path endings with the larger body limit
@@ -121,7 +123,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_error_handlers(app)
 
     for router in (health.router, auth.router, me.router, chat.router, search.router, categories.router,
-                   ingest.router, admin.router):
+                   ingest.router, admin.router, evaluation.router):
         app.include_router(router, prefix=settings.api_prefix)
 
     if docs:

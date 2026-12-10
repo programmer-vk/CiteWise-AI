@@ -122,6 +122,8 @@ api_key_secret citewise-openai-api-key OPENAI_API_KEY required
 api_key_secret citewise-pinecone-api-key PINECONE_API_KEY required
 api_key_secret citewise-langsmith-api-key LANGSMITH_API_KEY optional
 api_key_secret citewise-tavily-api-key TAVILY_API_KEY optional
+api_key_secret citewise-gemini-api-key GEMINI_API_KEY optional
+api_key_secret citewise-groq-api-key GROQ_API_KEY optional
 if ! exists gcloud secrets describe citewise-admin-password; then
   if [[ -t 0 ]]; then
     read -rsp "   Password for the first CiteWise admin (10+ characters, input hidden): " admin_password; echo

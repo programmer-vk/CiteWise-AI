@@ -187,8 +187,8 @@ def _percentile(values: list[int], pct: float) -> int | None:
 def _block(results: list[dict]) -> dict:
     """Means and rates for a group of results."""
     answers = [r for r in results if r["behaviour"] == "answer"]
-    block = {"questions": len(results), "passed": sum(1 for r in results if r["score"].get("passed")),
-             "pass_rate": None, "metrics": {}}
+    block = {"questions": len(results), "answer_questions": len(answers),
+             "passed": sum(1 for r in results if r["score"].get("passed")), "pass_rate": None, "metrics": {}}
     if results:
         block["pass_rate"] = round(block["passed"] / len(results), 4)
     for metric in RAGAS_METRICS:

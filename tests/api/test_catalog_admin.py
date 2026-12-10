@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import select
 
 from src.api.deps import get_pinecone_stats, get_searcher
+from src.auth.permissions import ALL_PERMISSIONS
 from src.db.engine import session_scope
 from src.db.models import AuditLog, IngestedFileRow, RefreshToken, Role, RoleCategory, RolePermission, SignupRequest
 from src.retrieval.hybrid_retriever import SearchHit, SearchResults
@@ -313,7 +314,7 @@ async def test_role_rules(api, pg):
     r = await api.patch(f"{P}/admin/roles/{admin_role['id']}", json={"permissions": ["chat"]}, headers=admin)
     assert r.status_code == 403 and r.json()["error"]["code"] == "system_role"
     r = await api.patch(f"{P}/admin/roles/{admin_role['id']}", json={"description": "Everything"}, headers=admin)
-    assert r.status_code == 200 and len(r.json()["permissions"]) == 9
+    assert r.status_code == 200 and set(r.json()["permissions"]) == {str(p) for p in ALL_PERMISSIONS}
     assert (await api.delete(f"{P}/admin/roles/{admin_role['id']}", headers=admin)).status_code == 403
 
     for body, code in (({"name": "open_door", "permissions": ["manage_users"], "requestable": True}, "invalid_role"),
