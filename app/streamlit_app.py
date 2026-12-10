@@ -24,7 +24,8 @@ from config.settings import get_settings  # noqa: E402
 INGEST_PERMISSIONS = ("ingest", "manage_files", "run_reindex")
 ADMIN_PERMISSIONS = ("manage_users", "manage_roles", "view_audit")
 
-st.set_page_config(page_title="CiteWise", page_icon=":material/fact_check:", layout="wide")
+st.set_page_config(page_title="CiteWise", page_icon=str(ROOT / "app" / "static" / "favicon.png"), layout="wide",
+                   menu_items={"Get help": None, "Report a bug": None, "About": "CiteWise: answers with citations."})
 
 client = api()
 state.me = None
@@ -60,11 +61,20 @@ else:
         pages.append(st.Page("views/pending.py", title="No access yet", icon=":material/hourglass_top:"))
     pages.append(st.Page("views/account.py", title="Account", icon=":material/account_circle:"))
 
+STATIC = ROOT / "app" / "static"
+st.logo(str(STATIC / "logo.png"), size="large", icon_image=str(STATIC / "favicon.png"))  # above the page menu
+# No framework chrome: the developer menu (its About names the framework), the running indicator and the
+# coloured strip at the top. The sidebar's open/close control stays, so the menu works on phones.
+st.html("""<style>
+  [data-testid="stMainMenu"], [data-testid="stStatusWidget"], [data-testid="stDecoration"],
+  [data-testid="stAppDeployButton"], [data-testid="stToolbarActions"] { display: none !important; }
+  footer { visibility: hidden; }
+</style>""")
+
 if user:
     with st.sidebar:
-        st.markdown("#### :material/fact_check: CiteWise")
         roles = ", ".join(user["roles"]) or "no roles yet"
         st.caption(f"Signed in as **{user['username']}** · {roles}")
         st.button("Sign out", icon=":material/logout:", on_click=sign_out, width="stretch")
 
-st.navigation(pages, position="top").run()
+st.navigation(pages, position="sidebar").run()

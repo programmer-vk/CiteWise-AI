@@ -17,6 +17,8 @@ COPY requirements.txt .
 RUN pip install -r requirements.txt
 
 COPY . .
+# The web app's pre-load page (tab title, favicon, link previews) says CiteWise, not Streamlit.
+RUN python -m scripts.brand_ui
 # Run as an unprivileged user. data/ and artifacts/ are normally bind-mounted from the host.
 RUN useradd --create-home --uid 1000 app \
     && mkdir -p data artifacts \

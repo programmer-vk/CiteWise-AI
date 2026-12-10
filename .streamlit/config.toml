@@ -1,0 +1,12 @@
+# Web app settings (read from the working directory: the project root locally, /app in the image).
+
+[client]
+toolbarMode = "minimal"        # no "Deploy" button or developer menu in the top bar
+showSidebarNavigation = true
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#1f4e8c"       # CiteWise blue for buttons, tabs and toggles (matches the favicon)
