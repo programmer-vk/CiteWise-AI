@@ -14,7 +14,7 @@ pinecone-text>=0.9
 
 # File parsing
 pymupdf>=1.24
-pymupdf4llm>=0.0.17
+pymupdf4llm>=2.2
 pymupdf-layout>=1.26        # layout model behind PDF_LAYOUT_MODEL=true
 pytesseract>=0.3.10
 pillow>=10.0
