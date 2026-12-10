@@ -2,7 +2,7 @@
 
     streamlit run app/streamlit_app.py
 
-The pages shown depend on who is signed in: sign-in / sign-up, a pending page, or Chat, Ingestion
+The pages shown depend on who is signed in: sign-in / sign-up, a pending page, or Chat, Ingestion, Quality
 and Admin according to the user's permissions. Hiding a page is only convenience; the API enforces
 every permission itself.
 """
@@ -52,6 +52,8 @@ else:
         pages.append(st.Page("views/chat.py", title="Chat", icon=":material/chat:"))
     if any(can(p) for p in INGEST_PERMISSIONS):
         pages.append(st.Page("views/ingestion.py", title="Ingestion", icon=":material/upload_file:"))
+    if can("view_evaluation"):
+        pages.append(st.Page("views/quality.py", title="Quality", icon=":material/fact_check:"))
     if any(can(p) for p in ADMIN_PERMISSIONS):
         pages.append(st.Page("views/admin.py", title="Admin", icon=":material/admin_panel_settings:"))
     if not pages:

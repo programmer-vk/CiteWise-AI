@@ -15,6 +15,32 @@ PENDING = {**HR, "status": "pending", "roles": [], "permissions": [], "categorie
 ADMIN = {**HR, "id": 1, "username": "boss", "roles": ["admin"], "all_categories": True,
          "permissions": ["chat", "ingest", "manage_categories", "manage_files", "manage_roles", "manage_users",
                          "run_reindex", "search", "view_audit"], "categories": ["cv", "banking"]}
+DEMO = {**HR, "id": 3, "username": "demo", "roles": ["demo"], "permissions": ["chat", "search", "view_evaluation"],
+        "categories": ["banking"]}
+SUMMARY = {"overall": {"questions": 49, "passed": 30, "answer_questions": 39,
+                       "metrics": {"faithfulness": 0.93, "answer_correctness": 0.796, "context_recall": 0.906,
+                                   "source_hit_rate": 1.0, "refusal_accuracy": 1.0, "abstain_accuracy": 1.0}},
+           "by_category": {"banking": {"questions": 10, "passed": 9, "metrics": {"faithfulness": 1.0}}},
+           "latency_ms": {"p50": 10900, "p95": 15500}, "cost_usd": {"system": 0.21, "judge": 0.31, "per_answer": 0.0043},
+           "judged_by": {"openai:gpt-4.1-mini": 200}}
+EVAL_RUN = {"id": "r2", "status": "completed", "started_at": "2026-12-10T16:06:03+00:00", "finished_at": None,
+            "started_by": 1, "job_id": None, "config": {"chat_model": "gpt-4.1-mini", "git_sha": "bbb"},
+            "options": {}, "question_count": 49, "summary": SUMMARY, "judge_switches": [], "paused_reason": None}
+EVAL_RUN_OLD = {**EVAL_RUN, "id": "r1", "started_at": "2026-12-10T13:45:34+00:00",
+                "summary": {**SUMMARY, "overall": {**SUMMARY["overall"], "metrics": {"faithfulness": 0.94}}}}
+EVAL_RESULTS = [{"question_id": "bank-q", "category": "banking", "behaviour": "answer", "question": "Cheque book?",
+                 "reference": "Use the app.", "expected_files": ["Cheque.pdf"], "answer": "Use the app [1].",
+                 "contexts": ["Apply in the app."], "context_files": ["Cheque.pdf"], "cited_files": ["Cheque.pdf"],
+                 "refused": False, "latency_ms": 9000, "usage": {}, "passed": False,
+                 "scores": {"faithfulness": 1.0, "answer_correctness": 0.5}, "judges": {}, "checks": {"source_hit": True},
+                 "source_rank": 1, "failed_metrics": ["answer_correctness"], "reason": "Misses the delivery time.",
+                 "error": None}]
+EVAL_OVERVIEW = {"dataset": {"questions": 49, "fingerprint": "x", "by_behaviour": {"answer": 39, "refuse": 5,
+                                                                                   "not_in_docs": 5},
+                             "by_category": {}, "answer_questions": 39, "reviewed": 0},
+                 "judges": {"chain": [], "skipped": {}}, "thresholds": {"faithfulness": 0.85,
+                                                                       "answer_correctness": 0.7,
+                                                                       "refusal_accuracy": 1.0}}
 CONVERSATION = {"id": "t1", "title": "Python devs", "created_at": None, "updated_at": "2026-10-19T10:00:00Z",
                 "message_count": 2}
 
@@ -69,6 +95,19 @@ def fake_api(monkeypatch):
     fake("audit", {"items": [], "total": 0})
     fake("logout")
     fake("api_keys", lambda self: responses.get("api_keys", []))
+    fake("eval_overview", EVAL_OVERVIEW)
+    fake("eval_runs", lambda self, limit=50: responses.get("eval_runs", [EVAL_RUN_OLD, EVAL_RUN]))
+    fake("eval_results", lambda self, run_id, **f: [r for r in EVAL_RESULTS
+                                                    if not f.get("failed_only") or r["passed"] is False])
+    fake("eval_compare", {"a": "r1", "b": "r2", "same_judges": True, "fixed": ["bank-q"], "broken": [],
+                          "config_changes": {"git_sha": {"a": "aaa", "b": "bbb"}},
+                          "metrics": {"faithfulness": {"a": 0.9, "b": 0.93, "change": 0.03}}})
+    fake("eval_estimate", {"questions": 15, "answer_questions": 11, "answering_usd": 0.07, "judging_usd": 0.0,
+                           "judging_note": "free judge first", "judges": {"chain": [], "skipped": {}}})
+    fake("usage_summary", {"days": 30, "total_usd": 1.2, "projected_month_usd": 1.2, "chat_turns": 40,
+                           "cost_per_chat_turn_usd": 0.004, "by_kind": {"chat": {"events": 40, "cost_usd": 0.16}},
+                           "by_day": [{"day": "2026-12-10", "chat": 0.16, "eval": 0.2}],
+                           "by_model": {"gpt-4.1-mini": {"input_tokens": 100, "output_tokens": 10, "cost_usd": 0.1}}})
     responses["calls"] = calls
     return responses
 
@@ -180,3 +219,35 @@ def test_attached_files_are_listed_and_can_be_removed(fake_api):
     assert any("attached" in m.value and "memo.md" in m.value for m in at.markdown), "the source is labelled"
     next(b for b in at.button if b.key == "detach_abc123").click().run()
     assert fake_api["removed"] == ["abc123"]
+
+
+def test_demo_account_sees_the_quality_page_but_cannot_start_runs(fake_api):
+    fake_api["me"] = DEMO
+    at = signed_in(DEMO).run()
+    at.switch_page("views/quality.py").run()
+    assert not at.exception
+    assert [t.label for t in at.tabs][:4] == [":material/dashboard: Overview", ":material/list: Questions",
+                                              ":material/compare_arrows: Compare", ":material/payments: Usage & cost"]
+    labels = {m.label.split(" · ")[0]: m.value for m in at.metric}
+    assert labels["Faithfulness"] == "93.0%" and labels["Right document found"] == "100.0%"
+    assert any(m.label == "Faithfulness · target 85.0% ✓" for m in at.metric), "the target is shown on the tile"
+    assert labels["Cost per chat answer"] == "$0.0040"
+    assert any("Provisional numbers" in i.value for i in at.info)
+    assert "eval_estimate" not in fake_api["calls"] and "start_eval" not in fake_api["calls"], "view only"
+    assert all(b.label != "Start" for b in at.button)
+
+
+def test_admin_can_start_an_evaluation_from_the_quality_page(fake_api):
+    fake_api["me"] = {**ADMIN, "permissions": ADMIN["permissions"] + ["view_evaluation", "run_evaluation"]}
+    at = signed_in(ADMIN).run()
+    at.switch_page("views/quality.py").run()
+    assert not at.exception
+    assert "eval_estimate" in fake_api["calls"]
+    assert any(b.label == "Start" for b in at.button)
+
+
+def test_quality_page_is_hidden_without_view_evaluation(fake_api):
+    at = signed_in(HR).run()
+    assert not at.exception
+    with pytest.raises(Exception):
+        at.switch_page("views/quality.py").run()

@@ -275,6 +275,32 @@ class ApiClient:
     def audit(self, **filters) -> dict:
         return self.get("/admin/audit", **filters)
 
+    # ---------- evaluation and usage ----------
+
+    def eval_overview(self) -> dict:
+        return self.get("/eval/overview")
+
+    def eval_runs(self, limit: int = 50) -> list[dict]:
+        return self.get("/eval/runs", limit=limit)
+
+    def eval_results(self, run_id: str, **filters) -> list[dict]:
+        return self.get(f"/eval/runs/{run_id}/results", **filters)
+
+    def eval_compare(self, a: str, b: str) -> dict:
+        return self.get("/eval/compare", a=a, b=b)
+
+    def eval_estimate(self, **options) -> dict:
+        return self.get("/eval/estimate", **{k: v for k, v in options.items() if v is not None})
+
+    def start_eval(self, **options) -> dict:
+        return self.post("/eval/runs", {k: v for k, v in options.items() if v is not None})
+
+    def resume_eval(self, run_id: str) -> dict:
+        return self.post(f"/eval/runs/{run_id}/resume")
+
+    def usage_summary(self, days: int = 30) -> dict:
+        return self.get("/usage/summary", days=days)
+
 
 def parse_sse(lines) -> Iterator[tuple[str, dict]]:
     """Parse a text/event-stream into (event, JSON data) pairs; comments (keep-alives) are skipped."""
