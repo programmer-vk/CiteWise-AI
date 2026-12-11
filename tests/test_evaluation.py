@@ -298,3 +298,60 @@ def test_summary_means_rates_latency_and_cost():
     assert summary["latency_ms"] == {"p50": 1000, "p95": 3000}
     assert summary["cost_usd"]["system"] == pytest.approx(1.2) and summary["cost_usd"]["per_answer"] == pytest.approx(0.4)
     assert summary["judged_by"] == {"gemini:flash": 3}
+
+
+def test_a_broken_judge_cache_is_only_a_miss(tmp_path):
+    """On Cloud Run the old cache location (a bucket mount) made SQLite fail with "disk I/O error"."""
+    import sqlite3
+
+    from src.evaluation.scoring import JudgeCache, default_cache_dir
+
+    cache = JudgeCache(tmp_path / "cache")
+
+    class Broken:
+        def get(self, key):
+            raise sqlite3.OperationalError("disk I/O error")
+
+        set = get
+
+        def close(self):
+            raise sqlite3.OperationalError("cannot rollback - no transaction is active")
+
+    cache._cache = Broken()
+    assert cache.get("k") is None
+    cache.set("k", 1.0)
+    cache.close()
+    assert "citewise-eval-cache" in str(default_cache_dir())
+
+
+def test_scoring_survives_a_broken_cache(tmp_path):
+    import sqlite3
+
+    from src.evaluation.scoring import JudgeCache
+
+    class Broken:
+        def get(self, key):
+            raise sqlite3.OperationalError("disk I/O error")
+
+        def set(self, key, value):
+            raise sqlite3.OperationalError("disk I/O error")
+
+    class LLM:
+        async def agenerate(self, prompt, schema):
+            return schema(abstained=True, reason="says the documents don't cover it")
+
+    class Provider:
+        label = "fake:judge"
+
+        def llm(self):
+            return LLM()
+
+    class CallingJudge:  # runs the scorer's function, so the cache really is read and written
+        async def call(self, fn):
+            return await fn(Provider()), Provider()
+
+    cache = JudgeCache(tmp_path / "cache")
+    cache._cache = Broken()
+    scorer = Scorer(judge=CallingJudge(), thresholds=THRESHOLDS, cache=cache)
+    score = asyncio.run(scorer.score(NOT_IN_DOCS_Q, record(cited_files=[])))
+    assert score.passed and score.error is None and score.judges["abstained"] == "fake:judge"

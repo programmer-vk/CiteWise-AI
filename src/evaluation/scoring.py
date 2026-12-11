@@ -16,9 +16,12 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from src.common.logger import get_logger
 from src.evaluation.dataset import EvalQuestion
 from src.evaluation.judge import JudgeChain, JudgeProvider
 from src.evaluation.runner import AnswerRecord
+
+log = get_logger(__name__)
 
 RAGAS_METRICS = ("faithfulness", "answer_correctness", "context_recall", "context_precision", "answer_relevancy")
 MAX_CONTEXT_CHARS = 2500  # per passage sent to the judge
@@ -74,11 +77,17 @@ In one sentence, name the specific problem (e.g. "Claims a 7-day delivery time t
 
 
 class JudgeCache:
-    """Disk cache of judge results: (metric, judge model, inputs) -> value."""
+    """Disk cache of judge results: (metric, judge model, inputs) -> value.
 
-    def __init__(self, directory: Path):
+    It is a SQLite file, so it must live on a local disk: on Cloud Run the artifacts folder is a Cloud Storage
+    mount without file locking, where SQLite fails with "disk I/O error" (which once failed every
+    not-in-the-documents question of a live run). A cache problem is only ever a cache miss.
+    """
+
+    def __init__(self, directory: Path | None = None):
         import diskcache
 
+        directory = directory or default_cache_dir()
         directory.mkdir(parents=True, exist_ok=True)
         self._cache = diskcache.Cache(str(directory))
 
@@ -88,13 +97,30 @@ class JudgeCache:
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     def get(self, key: str):
-        return self._cache.get(key)
+        try:
+            return self._cache.get(key)
+        except Exception as exc:  # noqa: BLE001 - a broken cache must never fail a question
+            log.warning("Judge cache read failed (treated as a miss): %s", exc)
+            return None
 
     def set(self, key: str, value) -> None:
-        self._cache.set(key, value)
+        try:
+            self._cache.set(key, value)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Judge cache write failed (result not cached): %s", exc)
 
     def close(self) -> None:
-        self._cache.close()
+        try:
+            self._cache.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def default_cache_dir() -> Path:
+    """A local disk (the system temp folder), never a network or bucket mount."""
+    import tempfile
+
+    return Path(tempfile.gettempdir()) / "citewise-eval-cache"
 
 
 def source_rank(expected: list[str], files: list[str]) -> int | None:

@@ -85,7 +85,7 @@ async def run_evaluation(settings: Settings, dataset: EvalDataset, store: FileRu
     run["status"] = "running"
     store.save(run)
 
-    cache = JudgeCache(settings.artifacts_dir / "eval_cache") if judge else None
+    cache = JudgeCache() if judge else None  # local disk: SQLite fails on the bucket mount
     scorer = Scorer(judge, eval_config.get("thresholds") or {}, cache)
     runner = runner or EvalRunner(settings)
     switches_before = len(run.get("judge_switches") or [])
